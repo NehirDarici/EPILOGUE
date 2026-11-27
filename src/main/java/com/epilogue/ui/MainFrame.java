@@ -45,14 +45,50 @@ public class MainFrame extends JFrame {
     private List<Book> flashcardDeck = new ArrayList<>();
     private int flashcardIndex = 0;
 
+    // JScrollPane içinde yatay kaydırmayı (horizontal overflow) tamamen engelleyen Scrollable JPanel
+    private static class ScrollablePanel extends JPanel implements Scrollable {
+        public ScrollablePanel() {
+            super();
+        }
+
+        public ScrollablePanel(LayoutManager layout) {
+            super(layout);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 18;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 60;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true; // İçeriği her zaman pencere genişliğine sığdırır, yatay kaydırma çıkarmaz
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
     public MainFrame(DatabaseManager db, User currentUser) {
         this.db = db;
         this.currentUser = currentUser;
 
         setTitle("EPILOGUE - " + currentUser.username + " [" + currentUser.getRoleBadgeText() + "]");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1320, 830);
-        setMinimumSize(new Dimension(1120, 720));
+        setSize(1240, 780);
+        setMinimumSize(new Dimension(1024, 680));
         setLocationRelativeTo(null);
 
         initUI();
@@ -63,14 +99,11 @@ public class MainFrame extends JFrame {
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(Theme.BG_MINT_WHITE);
 
-        // 1. ÜST BAR (Açılır Menü Butonu + Açıklamalı Search Box + Kullanıcı Bilgisi)
         root.add(buildTopBar(), BorderLayout.NORTH);
 
-        // 2. SOL AÇILIR/KAPANIR YAN MENÜ (Her butonun ne işe yaradığı altında direkt yazılı)
         sidebarPanel = buildSidebar();
         root.add(sidebarPanel, BorderLayout.WEST);
 
-        // 3. ANA SAYFA GEÇİŞ ALANI (CardLayout)
         pageContainer.setBackground(Theme.BG_MINT_WHITE);
         pageContainer.add(libraryHomePage, "HOME");
         pageContainer.add(flashcardPage, "FLASHCARD");
@@ -89,43 +122,42 @@ public class MainFrame extends JFrame {
         setContentPane(root);
     }
 
+    private JScrollPane wrapVerticalScroll(JComponent comp) {
+        JScrollPane sp = new JScrollPane(comp, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setBorder(null);
+        sp.getVerticalScrollBar().setUnitIncrement(18);
+        return sp;
+    }
+
+    private static String truncate(String s, int maxLen) {
+        if (s == null) return "";
+        s = s.trim();
+        return s.length() > maxLen ? s.substring(0, maxLen - 2) + ".." : s;
+    }
+
     // =========================================================================
-    // ÜST BAR VE AÇILIR YAN MENÜ
+    // ÜST BAR VE YAN MENÜ
     // =========================================================================
 
     private JPanel buildTopBar() {
-        JPanel top = new JPanel(new BorderLayout(18, 0));
+        JPanel top = new JPanel(new BorderLayout(14, 0));
         top.setBackground(Theme.DARK_FOREST);
-        top.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 16));
+        top.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
 
-        // Sol: Açılır Menü Butonu (Ne işe yaradığı üstünde/altında direkt yazılı) + EPILOGUE Logo
-        JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        // Sol: Menü Butonu + EPILOGUE Logo
+        JPanel leftBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         leftBox.setOpaque(false);
 
-        JPanel menuBtnBox = new JPanel();
-        menuBtnBox.setOpaque(false);
-        menuBtnBox.setLayout(new BoxLayout(menuBtnBox, BoxLayout.Y_AXIS));
-
-        JButton btnHamburger = Theme.createPrimaryButton("Menü Aç / Kapat");
-        btnHamburger.setIcon(PixelArtRenderer.getMenuPixelIcon("MENU", 18));
-        btnHamburger.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JButton btnHamburger = Theme.createPrimaryButton("Menü");
+        btnHamburger.setIcon(PixelArtRenderer.getMenuPixelIcon("MENU", 16));
         btnHamburger.addActionListener(e -> {
             sidebarVisible = !sidebarVisible;
             sidebarPanel.setVisible(sidebarVisible);
             revalidate();
         });
 
-        JLabel lblMenuExplain = new JLabel("Açılır Menü: Kitaplığım, Epilogue, TBR, Favoriler, Alıntılar");
-        lblMenuExplain.setFont(new Font("Segoe UI", Font.PLAIN, 10));
-        lblMenuExplain.setForeground(Theme.SOFT_MINT);
-        lblMenuExplain.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        menuBtnBox.add(btnHamburger);
-        menuBtnBox.add(Box.createVerticalStrut(2));
-        menuBtnBox.add(lblMenuExplain);
-
-        JLabel lblLogo = new JLabel(" EPILOGUE", PixelArtRenderer.getEpilogueLogoIcon(36), JLabel.LEFT);
-        lblLogo.setFont(new Font("Segoe UI", Font.BOLD, 21));
+        JLabel lblLogo = new JLabel(" EPILOGUE", PixelArtRenderer.getEpilogueLogoIcon(30), JLabel.LEFT);
+        lblLogo.setFont(new Font("Segoe UI", Font.BOLD, 19));
         lblLogo.setForeground(Color.WHITE);
         lblLogo.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         lblLogo.addMouseListener(new MouseAdapter() {
@@ -135,44 +167,32 @@ public class MainFrame extends JFrame {
             }
         });
 
-        leftBox.add(menuBtnBox);
+        leftBox.add(btnHamburger);
         leftBox.add(lblLogo);
 
-        // Orta: SEARCH BOX (Ne işe yaradığı hem üstündeki başlıkta hem de kutunun içinde direkt görünür!)
-        JPanel searchOuter = new JPanel(new BorderLayout(0, 3));
-        searchOuter.setOpaque(false);
-        searchOuter.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
-
-        JLabel lblSearchDirectInfo = new JLabel(
-                "ARAMA KUTUSU (Search Box): Kitap adı, kitap türü, yazar adı veya başka bir kullanıcının username'ini (public ise Kitaplığım sayfası açılır) aratabilirsiniz:"
-        );
-        lblSearchDirectInfo.setFont(new Font("Segoe UI", Font.BOLD, 11));
-        lblSearchDirectInfo.setForeground(Theme.SOFT_MINT);
-
-        JPanel searchInputRow = new JPanel(new BorderLayout(8, 0));
+        // Orta: Search Box
+        JPanel searchInputRow = new JPanel(new BorderLayout(6, 0));
         searchInputRow.setOpaque(false);
+        searchInputRow.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
 
         txtGlobalSearch = Theme.createPlaceholderTextField(
-                28,
-                "Kitap adı, tür, yazar adı veya başka bir kullanıcının username'ini (Örn: zeynep, Agatha Christie, Fiction) buraya yazın..."
+                22,
+                "Kitap adı, tür, yazar veya @kullanıcı adı ara..."
         );
         txtGlobalSearch.addActionListener(e -> performGlobalSearch());
 
-        JButton btnSearch = Theme.createPrimaryButton("Ara (Kitap / Tür / Yazar / @Username)");
-        btnSearch.setIcon(PixelArtRenderer.getMenuPixelIcon("SEARCH", 16));
+        JButton btnSearch = Theme.createPrimaryButton("Ara");
+        btnSearch.setIcon(PixelArtRenderer.getMenuPixelIcon("SEARCH", 15));
         btnSearch.addActionListener(e -> performGlobalSearch());
 
         searchInputRow.add(txtGlobalSearch, BorderLayout.CENTER);
         searchInputRow.add(btnSearch, BorderLayout.EAST);
 
-        searchOuter.add(lblSearchDirectInfo, BorderLayout.NORTH);
-        searchOuter.add(searchInputRow, BorderLayout.CENTER);
-
-        // Sağ: [ username, pixel art avatar, profil gizliliği, çıkış ]
-        JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
+        // Sağ: Kullanıcı bilgisi, gizlilik, çıkış
+        JPanel rightBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         rightBox.setOpaque(false);
 
-        lblTopUserAvatar = new JLabel(PixelArtRenderer.getPixelAvatarIcon(currentUser.avatarType, 38));
+        lblTopUserAvatar = new JLabel(PixelArtRenderer.getPixelAvatarIcon(currentUser.avatarType, 34));
         lblTopUserAvatar.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         lblTopUserAvatar.addMouseListener(new MouseAdapter() {
             @Override
@@ -182,7 +202,7 @@ public class MainFrame extends JFrame {
         });
 
         lblTopUsername = new JLabel("<html><div style='color:white;'><b>@" + currentUser.username + "</b><br>" +
-                "<span style='color:#D8F3DC; font-size:10px;'>" + currentUser.getRoleBadgeText() + "</span></div></html>");
+                "<span style='color:#D8F3DC; font-size:9px;'>" + currentUser.getRoleBadgeText() + "</span></div></html>");
         lblTopUsername.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         lblTopUsername.addMouseListener(new MouseAdapter() {
             @Override
@@ -191,19 +211,19 @@ public class MainFrame extends JFrame {
             }
         });
 
-        btnPrivacyToggle = Theme.createOutlineButton(currentUser.isPublic ? "Profil: Public (Açık)" : "Profil: Private (Gizli)");
+        btnPrivacyToggle = Theme.createOutlineButton(currentUser.isPublic ? "Public" : "Private");
         btnPrivacyToggle.setFont(Theme.FONT_SMALL_BOLD);
         btnPrivacyToggle.addActionListener(e -> {
             try {
                 currentUser.isPublic = !currentUser.isPublic;
                 db.updateUserPrivacy(currentUser.userId, currentUser.isPublic);
-                btnPrivacyToggle.setText(currentUser.isPublic ? "Profil: Public (Açık)" : "Profil: Private (Gizli)");
+                btnPrivacyToggle.setText(currentUser.isPublic ? "Public" : "Private");
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, "Gizlilik güncellenemedi: " + ex.getMessage());
             }
         });
 
-        JButton btnLogout = Theme.createOutlineButton("Çıkış Yap");
+        JButton btnLogout = Theme.createOutlineButton("Çıkış");
         btnLogout.setFont(Theme.FONT_SMALL_BOLD);
         btnLogout.addActionListener(e -> {
             new LoginFrame(db).setVisible(true);
@@ -216,7 +236,7 @@ public class MainFrame extends JFrame {
         rightBox.add(btnLogout);
 
         top.add(leftBox, BorderLayout.WEST);
-        top.add(searchOuter, BorderLayout.CENTER);
+        top.add(searchInputRow, BorderLayout.CENTER);
         top.add(rightBox, BorderLayout.EAST);
         return top;
     }
@@ -225,215 +245,120 @@ public class MainFrame extends JFrame {
         JPanel side = new JPanel();
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
         side.setBackground(Color.WHITE);
-        side.setPreferredSize(new Dimension(285, 0));
+        side.setPreferredSize(new Dimension(200, 0));
         side.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.BORDER_GREEN),
-                BorderFactory.createEmptyBorder(12, 12, 12, 12)
+                BorderFactory.createEmptyBorder(12, 10, 12, 10)
         ));
 
-        JLabel lblMenuTitle = new JLabel("<html><div style='color:#1B4332;'><b>AÇILIR KÜTÜPHANE MENÜSÜ</b><br>" +
-                "<span style='color:#587868; font-size:10px; font-weight:normal;'>Sayfalar arasında geçiş yapmak için aşağıdan seçin:</span></div></html>");
-        lblMenuTitle.setBorder(BorderFactory.createEmptyBorder(0, 4, 8, 4));
+        JLabel lblMenuTitle = new JLabel("MENÜ");
+        lblMenuTitle.setFont(Theme.FONT_SMALL_BOLD);
+        lblMenuTitle.setForeground(Theme.TEXT_MUTED);
+        lblMenuTitle.setBorder(BorderFactory.createEmptyBorder(0, 4, 6, 0));
         lblMenuTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         side.add(lblMenuTitle);
 
-        side.add(createSidebarButton(
-                "HOME",
-                "Kütüphane Sayfası",
-                "Ana sayfa: Bugünün Önerileri ve Son Baktıkların",
-                this::showLibraryHomePage
-        ));
+        side.add(createSidebarButton("HOME", "Kütüphane", this::showLibraryHomePage));
         side.add(Box.createVerticalStrut(5));
-
-        side.add(createSidebarButton(
-                "BOOK",
-                "Kitaplığım",
-                "Şu an okuduğum ve önceden okuduğum kitaplar",
-                this::showKitapligimPage
-        ));
+        side.add(createSidebarButton("BOOK", "Kitaplığım", this::showKitapligimPage));
         side.add(Box.createVerticalStrut(5));
-
-        side.add(createSidebarButton(
-                "PEN",
-                "Epilogue",
-                "Kitaplara yaptığım yorumlar ve verdiğim puanlar",
-                this::showEpiloguePage
-        ));
+        side.add(createSidebarButton("PEN", "Epilogue", this::showEpiloguePage));
         side.add(Box.createVerticalStrut(5));
-
-        side.add(createSidebarButton(
-                "BOOKMARK",
-                "TBR (Okumak İstediklerim)",
-                "İleride okumak üzere kaydettiğim kitaplar",
-                this::showTbrPage
-        ));
+        side.add(createSidebarButton("BOOKMARK", "TBR", this::showTbrPage));
         side.add(Box.createVerticalStrut(5));
-
-        side.add(createSidebarButton(
-                "HEART",
-                "Favorilerim",
-                "Favorilerime eklediğim en sevdiğim kitaplar",
-                this::showFavoritesPage
-        ));
+        side.add(createSidebarButton("HEART", "Favorilerim", this::showFavoritesPage));
         side.add(Box.createVerticalStrut(5));
-
-        side.add(createSidebarButton(
-                "QUOTE",
-                "Alıntılarım",
-                "Kitaplardan seçip yazdığım alıntı cümleleri",
-                this::showQuotesPage
-        ));
+        side.add(createSidebarButton("QUOTE", "Alıntılarım", this::showQuotesPage));
+        side.add(Box.createVerticalStrut(5));
+        side.add(createSidebarButton("CARD", "Öneri'dir", this::showFlashcardPage));
         side.add(Box.createVerticalStrut(10));
 
-        JLabel lblRecTitle = new JLabel("KEŞFET VE FLASHCARD ÖNERİ SİSTEMİ");
-        lblRecTitle.setFont(Theme.FONT_SMALL_BOLD);
-        lblRecTitle.setForeground(Theme.PRIMARY_GREEN);
-        lblRecTitle.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 0));
-        lblRecTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        side.add(lblRecTitle);
-
-        side.add(createSidebarButton(
-                "CARD",
-                "Öneri'dir (Flashcard)",
-                "Tür, yazar ve yıla göre sağa/sola kaydırmalı öneri",
-                this::showFlashcardPage
-        ));
-        side.add(Box.createVerticalStrut(10));
-
-        JLabel lblCrudTitle = new JLabel("YÖNETİM VE CRUD (" + currentUser.roleCode + ")");
-        lblCrudTitle.setFont(Theme.FONT_SMALL_BOLD);
-        lblCrudTitle.setForeground(Theme.PRIMARY_GREEN);
-        lblCrudTitle.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 0));
-        lblCrudTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        side.add(lblCrudTitle);
+        if (currentUser.canManageBooks || currentUser.canManageUsers) {
+            JLabel lblCrudTitle = new JLabel("YÖNETİM");
+            lblCrudTitle.setFont(Theme.FONT_SMALL_BOLD);
+            lblCrudTitle.setForeground(Theme.TEXT_MUTED);
+            lblCrudTitle.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 0));
+            lblCrudTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+            side.add(lblCrudTitle);
+        }
 
         if (currentUser.canManageBooks) {
-            side.add(createSidebarButton(
-                    "WRENCH",
-                    "Kitap Yönetimi (CRUD)",
-                    "3NF yeni kitap ekleme, güncelleme ve silme",
-                    this::showBookCrudPage
-            ));
+            side.add(createSidebarButton("WRENCH", "Kitap Yönetimi", this::showBookCrudPage));
             side.add(Box.createVerticalStrut(5));
         }
         if (currentUser.canManageUsers) {
-            side.add(createSidebarButton(
-                    "SHIELD",
-                    "Baş Küratör & DB Paneli",
-                    "Kullanıcı CRUD ve Trigger denetim kayıtları",
-                    this::showAdminPanelPage
-            ));
+            side.add(createSidebarButton("SHIELD", "Yönetici Paneli", this::showAdminPanelPage));
             side.add(Box.createVerticalStrut(5));
         }
 
-        side.add(createSidebarButton(
-                "USER",
-                "Profil & Pixel Avatarım",
-                "Pixel avatar seçimi ve Public/Private gizlilik ayarı",
-                this::showProfileSettingsDialog
-        ));
-
+        side.add(createSidebarButton("USER", "Profilim", this::showProfileSettingsDialog));
         side.add(Box.createVerticalGlue());
-
-        JLabel lblFooter = new JLabel("<html><div style='color:#587868; font-size:10px;'>" +
-                "<b>EPILOGUE v1.0</b> | PostgreSQL 3NF & PL/pgSQL<br>Aktif Rol: " + currentUser.getRoleBadgeText() +
-                "</div></html>");
-        lblFooter.setBorder(BorderFactory.createEmptyBorder(6, 4, 0, 0));
-        lblFooter.setAlignmentX(Component.LEFT_ALIGNMENT);
-        side.add(lblFooter);
 
         return side;
     }
 
-    // Açılır menüdeki her buton hem Pixel Art İkonuna hem de altında doğrudan görünür açıklamasına sahiptir:
-    private JButton createSidebarButton(String pixelIconName, String title, String directDescription, Runnable action) {
-        String html = "<html><div style='text-align:left;'>" +
-                "<b style='color:#1B4332; font-size:12px;'>" + title + "</b><br>" +
-                "<span style='color:#587868; font-size:9px; font-weight:normal;'>" + directDescription + "</span>" +
-                "</div></html>";
-        JButton btn = Theme.createOutlineButton(html);
-        btn.setIcon(PixelArtRenderer.getMenuPixelIcon(pixelIconName, 22));
-        btn.setIconTextGap(10);
+    private JButton createSidebarButton(String pixelIconName, String title, Runnable action) {
+        JButton btn = Theme.createOutlineButton(title);
+        btn.setIcon(PixelArtRenderer.getMenuPixelIcon(pixelIconName, 18));
+        btn.setIconTextGap(8);
         btn.setHorizontalAlignment(SwingConstants.LEFT);
-        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 52));
+        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         btn.setAlignmentX(Component.LEFT_ALIGNMENT);
         btn.addActionListener(e -> action.run());
         return btn;
     }
 
     // =========================================================================
-    // SAYFA 1: KÜTÜPHANE SAYFASI (Tasarım Defteri Sayfa 2)
+    // SAYFA 1: KÜTÜPHANE SAYFASI (Ana Sayfa)
     // =========================================================================
 
     public void showLibraryHomePage() {
         libraryHomePage.removeAll();
         libraryHomePage.setBackground(Theme.BG_MINT_WHITE);
 
-        JPanel content = new JPanel();
+        ScrollablePanel content = new ScrollablePanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setBackground(Theme.BG_MINT_WHITE);
-        content.setBorder(BorderFactory.createEmptyBorder(18, 24, 24, 24));
+        content.setBorder(BorderFactory.createEmptyBorder(14, 18, 18, 18));
 
-        // Üst Karşılama ve Sağda Ne İşe Yaradığı Direkt Yazılı "Öneri'dir" Bölümü
-        JPanel headerRow = new JPanel(new BorderLayout(20, 0));
+        // Üst Karşılama ve Sağda "Öneri'dir" Butonu
+        JPanel headerRow = new JPanel(new BorderLayout(12, 0));
         headerRow.setBackground(Color.WHITE);
-        headerRow.setBorder(Theme.cardBorder());
-        headerRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 118));
+        headerRow.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.BORDER_GREEN, 1, true),
+                BorderFactory.createEmptyBorder(10, 14, 10, 14)
+        ));
+        headerRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 68));
         headerRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JPanel welcomeLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 8));
+        JPanel welcomeLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         welcomeLeft.setOpaque(false);
-        welcomeLeft.add(new JLabel(PixelArtRenderer.getPixelAvatarIcon(currentUser.avatarType, 56)));
+        welcomeLeft.add(new JLabel(PixelArtRenderer.getPixelAvatarIcon(currentUser.avatarType, 42)));
 
-        JLabel lblWelcome = new JLabel("<html><div style='color:#1B4332; font-size:16px;'><b>Hoş geldin, " +
-                currentUser.username + "! Bugün neye bakmak istersin?</b></div>" +
-                "<div style='color:#587868; font-size:11px; margin-top:3px;'>" +
-                "- Sol taraftaki <b>Açılır Kütüphane Menüsü</b> ile Kitaplığım, Epilogue, TBR, Favorilerim ve Alıntılarım sayfalarına geçebilirsin.<br>" +
-                "- Üstteki <b>Arama Kutusu</b> ile kitap adı, tür, yazar adı veya başka bir kullanıcının username'ini aratabilirsin." +
-                "</div></html>");
+        JLabel lblWelcome = new JLabel("Hoş geldin, " + currentUser.username + "!");
+        lblWelcome.setFont(Theme.FONT_SUBTITLE);
+        lblWelcome.setForeground(Theme.DARK_FOREST);
         welcomeLeft.add(lblWelcome);
 
-        // Sağda: Öneri'dir Kutusu (Ne işe yaradığı direkt üzerinde yazılı!)
-        JPanel oneridirBox = new JPanel(new BorderLayout(10, 6));
-        oneridirBox.setBackground(Theme.BG_MINT_WHITE);
-        oneridirBox.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Theme.PRIMARY_GREEN, 1, true),
-                BorderFactory.createEmptyBorder(8, 12, 8, 12)
-        ));
-        oneridirBox.setPreferredSize(new Dimension(415, 92));
-
-        JLabel lblOneridirDesc = new JLabel("<html><div style='color:#1B4332; font-size:10px;'>" +
-                "<b>ÖNERİ'DİR NEDİR?</b> Tür, Yazar ve Sene Aralığı filtrelerine göre size özel <b>Flashcard</b> kitap önerileri getirir. " +
-                "Sağa kaydırınca <b>TBR</b>'e ekler, sola kaydırınca sıradakine geçer:" +
-                "</div></html>");
-
-        JButton btnOneridir = Theme.createPrimaryButton("Öneri'dir (Flashcard Öneri Sistemini Aç) ->");
-        btnOneridir.setIcon(PixelArtRenderer.getMenuPixelIcon("CARD", 18));
+        JButton btnOneridir = Theme.createPrimaryButton("Öneri'dir (Flashcard) ->");
+        btnOneridir.setIcon(PixelArtRenderer.getMenuPixelIcon("CARD", 16));
         btnOneridir.addActionListener(e -> showFlashcardPage());
 
-        oneridirBox.add(lblOneridirDesc, BorderLayout.CENTER);
-        oneridirBox.add(btnOneridir, BorderLayout.SOUTH);
-
-        headerRow.add(welcomeLeft, BorderLayout.CENTER);
-        headerRow.add(oneridirBox, BorderLayout.EAST);
+        headerRow.add(welcomeLeft, BorderLayout.WEST);
+        headerRow.add(btnOneridir, BorderLayout.EAST);
 
         content.add(headerRow);
-        content.add(Box.createVerticalStrut(20));
+        content.add(Box.createVerticalStrut(14));
 
         // BÖLÜM 1: BUGÜNÜN ÖNERİLERİ
-        JLabel lblTodayTitle = new JLabel("Bugünün Önerileri", PixelArtRenderer.getMenuPixelIcon("STAR", 20), JLabel.LEFT);
-        lblTodayTitle.setFont(Theme.FONT_TITLE);
+        JLabel lblTodayTitle = new JLabel("Bugünün Önerileri", PixelArtRenderer.getMenuPixelIcon("STAR", 18), JLabel.LEFT);
+        lblTodayTitle.setFont(Theme.FONT_SUBTITLE);
         lblTodayTitle.setForeground(Theme.DARK_FOREST);
         lblTodayTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblTodaySub = new JLabel("Açıklama: 'Kitaplığım'a eklenen son 5 kitap türüne göre önceden okumadığın popüler kitapları önerir (Stored Function: fn_get_todays_recommendations).");
-        lblTodaySub.setFont(Theme.FONT_SMALL_BOLD);
-        lblTodaySub.setForeground(Theme.PRIMARY_GREEN);
-        lblTodaySub.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JPanel todayRow = new JPanel(new GridLayout(1, 5, 14, 0));
+        JPanel todayRow = new JPanel(new GridLayout(1, 5, 10, 0));
         todayRow.setOpaque(false);
-        todayRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 290));
+        todayRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 235));
         todayRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         try {
@@ -442,33 +367,26 @@ public class MainFrame extends JFrame {
                 todayRow.add(createBookCard(b, null));
             }
             for (int i = recs.size(); i < 5; i++) {
-                todayRow.add(createEmptySlotCard("Öneri bekleniyor"));
+                todayRow.add(createEmptySlotCard("Öneri yok"));
             }
         } catch (Exception ex) {
-            todayRow.add(new JLabel("Öneriler yüklenemedi: " + ex.getMessage()));
+            todayRow.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
         content.add(lblTodayTitle);
-        content.add(Box.createVerticalStrut(4));
-        content.add(lblTodaySub);
-        content.add(Box.createVerticalStrut(10));
+        content.add(Box.createVerticalStrut(8));
         content.add(todayRow);
-        content.add(Box.createVerticalStrut(24));
+        content.add(Box.createVerticalStrut(18));
 
         // BÖLÜM 2: SON BAKTIKLARIN
-        JLabel lblRecentTitle = new JLabel("Son Baktıkların", PixelArtRenderer.getMenuPixelIcon("BOOK", 20), JLabel.LEFT);
-        lblRecentTitle.setFont(Theme.FONT_TITLE);
+        JLabel lblRecentTitle = new JLabel("Son Baktıkların", PixelArtRenderer.getMenuPixelIcon("BOOK", 18), JLabel.LEFT);
+        lblRecentTitle.setFont(Theme.FONT_SUBTITLE);
         lblRecentTitle.setForeground(Theme.DARK_FOREST);
         lblRecentTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblRecentSub = new JLabel("Açıklama: Detay sayfasını son incelediğin kitaplar burada listelenir. Kapağa tıklayarak kitabın sayfasına gidebilirsin.");
-        lblRecentSub.setFont(Theme.FONT_SMALL_BOLD);
-        lblRecentSub.setForeground(Theme.PRIMARY_GREEN);
-        lblRecentSub.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JPanel recentRow = new JPanel(new GridLayout(1, 5, 14, 0));
+        JPanel recentRow = new JPanel(new GridLayout(1, 5, 10, 0));
         recentRow.setOpaque(false);
-        recentRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 290));
+        recentRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 235));
         recentRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         try {
@@ -480,34 +398,33 @@ public class MainFrame extends JFrame {
                 recentRow.add(createEmptySlotCard("Henüz incelenmedi"));
             }
         } catch (Exception ex) {
-            recentRow.add(new JLabel("Son bakılanlar yüklenemedi: " + ex.getMessage()));
+            recentRow.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
         content.add(lblRecentTitle);
-        content.add(Box.createVerticalStrut(4));
-        content.add(lblRecentSub);
-        content.add(Box.createVerticalStrut(10));
+        content.add(Box.createVerticalStrut(8));
         content.add(recentRow);
 
-        JScrollPane scroll = new JScrollPane(content);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        libraryHomePage.add(scroll, BorderLayout.CENTER);
+        libraryHomePage.add(wrapVerticalScroll(content), BorderLayout.CENTER);
 
         pageLayout.show(pageContainer, "HOME");
         libraryHomePage.revalidate();
         libraryHomePage.repaint();
     }
 
-    // Ortak Kitap Kartı Bileşeni (Kapağa basınca kitabın sayfasına gider)
+    // Sayfaya tam sığan kompakt kitap kartı (yatay taşma yapmaz)
     private JPanel createBookCard(Book b, JComponent extraBottomControls) {
-        JPanel card = new JPanel(new BorderLayout(0, 6));
+        JPanel card = new JPanel(new BorderLayout(0, 4));
         card.setBackground(Color.WHITE);
-        card.setBorder(Theme.cardBorder());
+        card.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Theme.BORDER_GREEN, 1, true),
+                BorderFactory.createEmptyBorder(8, 8, 8, 8)
+        ));
+        card.setPreferredSize(new Dimension(150, extraBottomControls != null ? 255 : 225));
 
         JLabel lblCover = new JLabel("", JLabel.CENTER);
         lblCover.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        PixelArtRenderer.loadBookCoverIntoLabel(lblCover, b.title, b.authorsText, b.categoryName, b.thumbnailUrl, 125, 175);
+        PixelArtRenderer.loadBookCoverIntoLabel(lblCover, b.title, b.authorsText, b.categoryName, b.thumbnailUrl, 100, 142);
         lblCover.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -519,9 +436,8 @@ public class MainFrame extends JFrame {
         infoBox.setOpaque(false);
         infoBox.setLayout(new BoxLayout(infoBox, BoxLayout.Y_AXIS));
 
-        String shortTitle = b.title != null && b.title.length() > 26 ? b.title.substring(0, 24) + "..." : b.title;
-        JLabel lblTitle = new JLabel(shortTitle);
-        lblTitle.setFont(Theme.FONT_CARD_TITLE);
+        JLabel lblTitle = new JLabel(truncate(b.title, 20));
+        lblTitle.setFont(Theme.FONT_BOLD);
         lblTitle.setForeground(Theme.DARK_FOREST);
         lblTitle.setAlignmentX(Component.CENTER_ALIGNMENT);
         lblTitle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -532,22 +448,18 @@ public class MainFrame extends JFrame {
             }
         });
 
-        String shortAuth = b.authorsText != null && b.authorsText.length() > 26
-                ? b.authorsText.substring(0, 24) + "..." : b.authorsText;
-        JLabel lblAuthor = new JLabel(shortAuth != null ? shortAuth : "");
+        JLabel lblAuthor = new JLabel(truncate(b.authorsText, 20));
         lblAuthor.setFont(Theme.FONT_SMALL);
         lblAuthor.setForeground(Theme.TEXT_MUTED);
         lblAuthor.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JLabel lblMeta = new JLabel(String.format("Puan: %.2f/5  |  %s", b.averageRating, b.categoryName != null ? b.categoryName : ""));
+        JLabel lblMeta = new JLabel(String.format("%.2f/5 • %s", b.averageRating, truncate(b.categoryName, 14)));
         lblMeta.setFont(Theme.FONT_SMALL_BOLD);
         lblMeta.setForeground(Theme.PRIMARY_GREEN);
         lblMeta.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         infoBox.add(lblTitle);
-        infoBox.add(Box.createVerticalStrut(2));
         infoBox.add(lblAuthor);
-        infoBox.add(Box.createVerticalStrut(2));
         infoBox.add(lblMeta);
 
         if (b.readingStatus != null && !"YOK".equals(b.readingStatus)) {
@@ -555,13 +467,12 @@ public class MainFrame extends JFrame {
             lblStatus.setFont(Theme.FONT_SMALL_BOLD);
             lblStatus.setForeground(Theme.MEDIUM_GREEN);
             lblStatus.setAlignmentX(Component.CENTER_ALIGNMENT);
-            infoBox.add(Box.createVerticalStrut(3));
             infoBox.add(lblStatus);
         }
 
         if (extraBottomControls != null) {
             extraBottomControls.setAlignmentX(Component.CENTER_ALIGNMENT);
-            infoBox.add(Box.createVerticalStrut(6));
+            infoBox.add(Box.createVerticalStrut(4));
             infoBox.add(extraBottomControls);
         }
 
@@ -574,7 +485,8 @@ public class MainFrame extends JFrame {
         JPanel p = new JPanel(new GridBagLayout());
         p.setBackground(new Color(235, 245, 238));
         p.setBorder(BorderFactory.createLineBorder(Theme.BORDER_GREEN, 1, true));
-        JLabel l = new JLabel("<html><div style='text-align:center; width:160px;'>" + text + "</div></html>");
+        p.setPreferredSize(new Dimension(150, 225));
+        JLabel l = new JLabel(text);
         l.setFont(Theme.FONT_SMALL);
         l.setForeground(Theme.TEXT_MUTED);
         p.add(l);
@@ -582,36 +494,20 @@ public class MainFrame extends JFrame {
     }
 
     // =========================================================================
-    // SAYFA 2: ÖNERİ'DİR — FLASHCARD ÖNERİ SİSTEMİ (Tasarım Defteri Sayfa 2)
+    // SAYFA 2: ÖNERİ'DİR (FLASHCARD)
     // =========================================================================
 
     public void showFlashcardPage() {
         flashcardPage.removeAll();
         flashcardPage.setBackground(Theme.BG_MINT_WHITE);
 
-        // Üst Açıklama ve Filtre Paneli (Ne işe yaradığı doğrudan görünür)
-        JPanel topContainer = new JPanel();
-        topContainer.setLayout(new BoxLayout(topContainer, BoxLayout.Y_AXIS));
-        topContainer.setBackground(Color.WHITE);
-        topContainer.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER_GREEN),
-                BorderFactory.createEmptyBorder(12, 20, 12, 20)
-        ));
-
-        JLabel lblPageExplain = new JLabel(
-                "ÖNERİ'DİR (FLASHCARD SİSTEMİ): Tür, Yazar ve Sene Aralığı seçerek kitap önerileri getirin. " +
-                "Kartı SAĞA kaydırırsanız 'TBR (Okumak İstediklerim)' listesine eklenir, SOLA kaydırırsanız direkt sıradaki kitaba geçilir."
-        );
-        lblPageExplain.setFont(Theme.FONT_BOLD);
-        lblPageExplain.setForeground(Theme.DARK_FOREST);
-        lblPageExplain.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 8));
-        filterBar.setOpaque(false);
-        filterBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
+        filterBar.setBackground(Color.WHITE);
+        filterBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.BORDER_GREEN));
 
         JComboBox<String> cmbCategory = new JComboBox<>();
         cmbCategory.setFont(Theme.FONT_BODY);
+        cmbCategory.setPreferredSize(new Dimension(170, 32));
         cmbCategory.addItem("Tümü");
         try {
             for (String cat : db.getTopCategories(80)) {
@@ -620,42 +516,34 @@ public class MainFrame extends JFrame {
         } catch (Exception ignored) {
         }
 
-        JTextField txtAuthorFilter = Theme.createPlaceholderTextField(
-                18,
-                "Yazar adı yazın (Örn: Agatha Christie)..."
-        );
+        JTextField txtAuthorFilter = Theme.createPlaceholderTextField(15, "Yazar adı...");
 
         String[] yearRanges = {
-                "Tümü (Tüm Yıllar)",
-                "Son 5 Sene (2021 - 2026)",
-                "Son 10 Sene (2016 - 2026)",
+                "Tüm Yıllar",
+                "Son 5 Sene",
+                "Son 10 Sene",
                 "2000 ve Sonrası",
-                "1990 - 2000 Arası",
-                "1990 Öncesi (Klasikler)"
+                "1990 - 2000",
+                "1990 Öncesi"
         };
         JComboBox<String> cmbYearRange = new JComboBox<>(yearRanges);
         cmbYearRange.setFont(Theme.FONT_BODY);
 
-        JButton btnFilter = Theme.createPrimaryButton("Seçime Göre Flashcard Önerilerini Getir");
+        JButton btnFilter = Theme.createPrimaryButton("Önerileri Getir");
         btnFilter.setIcon(PixelArtRenderer.getMenuPixelIcon("CARD", 16));
 
-        JButton btnBackHome = Theme.createOutlineButton("<- Kütüphane Sayfasına Dön");
+        JButton btnBackHome = Theme.createOutlineButton("<- Geri");
         btnBackHome.addActionListener(e -> showLibraryHomePage());
 
         filterBar.add(btnBackHome);
-        filterBar.add(new JLabel("1. Tür Seçimi:"));
+        filterBar.add(new JLabel("Tür:"));
         filterBar.add(cmbCategory);
-        filterBar.add(new JLabel("2. Yazar Arama Kutusu:"));
+        filterBar.add(new JLabel("Yazar:"));
         filterBar.add(txtAuthorFilter);
-        filterBar.add(new JLabel("3. Sene Aralığı:"));
+        filterBar.add(new JLabel("Sene:"));
         filterBar.add(cmbYearRange);
         filterBar.add(btnFilter);
 
-        topContainer.add(lblPageExplain);
-        topContainer.add(Box.createVerticalStrut(4));
-        topContainer.add(filterBar);
-
-        // Orta Flashcard Sahnesi
         JPanel cardStage = new JPanel(new GridBagLayout());
         cardStage.setBackground(Theme.BG_MINT_WHITE);
 
@@ -678,14 +566,14 @@ public class MainFrame extends JFrame {
                 flashcardIndex = 0;
                 renderCurrentFlashcard(cardStage);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Flashcard önerileri alınamadı: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Hata: " + ex.getMessage());
             }
         };
 
         btnFilter.addActionListener(e -> loadDeck.run());
         txtAuthorFilter.addActionListener(e -> loadDeck.run());
 
-        flashcardPage.add(topContainer, BorderLayout.NORTH);
+        flashcardPage.add(filterBar, BorderLayout.NORTH);
         flashcardPage.add(cardStage, BorderLayout.CENTER);
 
         loadDeck.run();
@@ -700,10 +588,9 @@ public class MainFrame extends JFrame {
 
         if (flashcardDeck == null || flashcardDeck.isEmpty() || flashcardIndex >= flashcardDeck.size()) {
             JPanel emptyCard = new JPanel();
-            emptyCard.setLayout(new BoxLayout(emptyCard, BoxLayout.Y_AXIS));
             emptyCard.setBackground(Color.WHITE);
             emptyCard.setBorder(Theme.cardBorder());
-            JLabel l = new JLabel("Seçtiğiniz filtrelere uygun yeni flashcard kalmadı! Yukarıdan filtreleri değiştirip tekrar getirebilirsiniz.");
+            JLabel l = new JLabel("Seçilen filtrelere uygun flashcard kalmadı.");
             l.setFont(Theme.FONT_SUBTITLE);
             l.setForeground(Theme.DARK_FOREST);
             emptyCard.add(l);
@@ -715,32 +602,24 @@ public class MainFrame extends JFrame {
 
         Book b = flashcardDeck.get(flashcardIndex);
 
-        JPanel flashcard = new JPanel(new BorderLayout(24, 16));
+        JPanel flashcard = new JPanel(new BorderLayout(20, 14));
         flashcard.setBackground(Color.WHITE);
-        flashcard.setPreferredSize(new Dimension(800, 475));
+        flashcard.setPreferredSize(new Dimension(720, 440));
         flashcard.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Theme.PRIMARY_GREEN, 2, true),
-                BorderFactory.createEmptyBorder(22, 26, 22, 26)
+                BorderFactory.createEmptyBorder(18, 22, 18, 22)
         ));
 
-        // Üst bilgi çubuğu
         JPanel topMeta = new JPanel(new BorderLayout());
         topMeta.setOpaque(false);
-        JLabel lblDeckCount = new JLabel("ÖNERİ'DİR FLASHCARD (" + (flashcardIndex + 1) + " / " + flashcardDeck.size() + ")",
-                PixelArtRenderer.getMenuPixelIcon("CARD", 18), JLabel.LEFT);
+        JLabel lblDeckCount = new JLabel("Öneri'dir (" + (flashcardIndex + 1) + " / " + flashcardDeck.size() + ")",
+                PixelArtRenderer.getMenuPixelIcon("CARD", 16), JLabel.LEFT);
         lblDeckCount.setFont(Theme.FONT_BOLD);
         lblDeckCount.setForeground(Theme.PRIMARY_GREEN);
-
-        JLabel lblSwipeHint = new JLabel("Kartı mouse ile sola/sağa sürükleyebilir veya alttaki Sola/Sağa Kaydır butonlarına basabilirsiniz.");
-        lblSwipeHint.setFont(Theme.FONT_SMALL_BOLD);
-        lblSwipeHint.setForeground(Theme.TEXT_MUTED);
-
         topMeta.add(lblDeckCount, BorderLayout.WEST);
-        topMeta.add(lblSwipeHint, BorderLayout.EAST);
 
-        // Sol: Kitap Kapak Resmi
         JLabel lblCover = new JLabel("", JLabel.CENTER);
-        PixelArtRenderer.loadBookCoverIntoLabel(lblCover, b.title, b.authorsText, b.categoryName, b.thumbnailUrl, 190, 275);
+        PixelArtRenderer.loadBookCoverIntoLabel(lblCover, b.title, b.authorsText, b.categoryName, b.thumbnailUrl, 175, 250);
         lblCover.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         lblCover.addMouseListener(new MouseAdapter() {
             @Override
@@ -749,54 +628,51 @@ public class MainFrame extends JFrame {
             }
         });
 
-        // Sağ: Kitap Adı, Çıkış Senesi, Yazar Adı, Tür, Puan, Kısa Özet
         JPanel rightDetails = new JPanel();
         rightDetails.setOpaque(false);
         rightDetails.setLayout(new BoxLayout(rightDetails, BoxLayout.Y_AXIS));
 
-        JLabel lblTitle = new JLabel("<html><div style='width:430px;'>Kitap Adı: " + b.title + "</div></html>");
+        JLabel lblTitle = new JLabel("<html><div style='width:380px;'>" + b.title + "</div></html>");
         lblTitle.setFont(Theme.FONT_TITLE);
         lblTitle.setForeground(Theme.DARK_FOREST);
         lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblAuthorYear = new JLabel("Yazar Adı: " + b.authorsText + "   |   Çıkış Senesi: " + b.publishedYear);
+        JLabel lblAuthorYear = new JLabel(b.authorsText + "  •  " + b.publishedYear);
         lblAuthorYear.setFont(Theme.FONT_BOLD);
         lblAuthorYear.setForeground(Theme.PRIMARY_GREEN);
         lblAuthorYear.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblCatRating = new JLabel(String.format("Kitap Türü: %s   |   Genel Puanı: %.2f / 5.00 (%d oy)",
-                b.categoryName, b.averageRating, b.ratingsCount));
+        JLabel lblCatRating = new JLabel(String.format("%s  •  Puan: %.2f / 5.0", b.categoryName, b.averageRating));
         lblCatRating.setFont(Theme.FONT_BOLD);
         lblCatRating.setForeground(Theme.GOLD_STAR.darker());
         lblCatRating.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         String shortSummary = b.description != null ? b.description : "Özet bulunmuyor.";
-        if (shortSummary.length() > 480) {
-            shortSummary = shortSummary.substring(0, 477) + "...";
+        if (shortSummary.length() > 420) {
+            shortSummary = shortSummary.substring(0, 417) + "...";
         }
-        JTextArea txtSummary = new JTextArea("Kısa Özet:\n" + shortSummary);
+        JTextArea txtSummary = new JTextArea(shortSummary);
         txtSummary.setFont(Theme.FONT_BODY);
         txtSummary.setForeground(Theme.TEXT_DARK);
         txtSummary.setBackground(Theme.BG_MINT_WHITE);
         txtSummary.setLineWrap(true);
         txtSummary.setWrapStyleWord(true);
         txtSummary.setEditable(false);
-        txtSummary.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        txtSummary.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
 
         JScrollPane sumScroll = new JScrollPane(txtSummary);
         sumScroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER_GREEN));
         sumScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         rightDetails.add(lblTitle);
-        rightDetails.add(Box.createVerticalStrut(8));
-        rightDetails.add(lblAuthorYear);
         rightDetails.add(Box.createVerticalStrut(6));
+        rightDetails.add(lblAuthorYear);
+        rightDetails.add(Box.createVerticalStrut(4));
         rightDetails.add(lblCatRating);
-        rightDetails.add(Box.createVerticalStrut(12));
+        rightDetails.add(Box.createVerticalStrut(10));
         rightDetails.add(sumScroll);
 
-        // Alt Kaydırma Butonları
-        JPanel swipeButtons = new JPanel(new GridLayout(1, 3, 16, 0));
+        JPanel swipeButtons = new JPanel(new GridLayout(1, 3, 12, 0));
         swipeButtons.setOpaque(false);
 
         Runnable swipeLeftAction = () -> {
@@ -810,18 +686,18 @@ public class MainFrame extends JFrame {
                 flashcardIndex++;
                 renderCurrentFlashcard(stage);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "TBR'e eklenemedi: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Hata: " + ex.getMessage());
             }
         };
 
-        JButton btnSwipeLeft = Theme.createOutlineButton("<- Sola Kaydır (Sonrakine Direkt Geç)");
+        JButton btnSwipeLeft = Theme.createOutlineButton("<- Sola Kaydır (Geç)");
         btnSwipeLeft.addActionListener(e -> swipeLeftAction.run());
 
-        JButton btnViewBook = Theme.createOutlineButton("Kitap Detay Sayfasına Git");
+        JButton btnViewBook = Theme.createOutlineButton("Kitap Sayfası");
         btnViewBook.setIcon(PixelArtRenderer.getMenuPixelIcon("BOOK", 16));
         btnViewBook.addActionListener(e -> showBookDetailPage(b.bookId));
 
-        JButton btnSwipeRight = Theme.createPrimaryButton("Sağa Kaydır (TBR Listeme Ekle) ->");
+        JButton btnSwipeRight = Theme.createPrimaryButton("Sağa Kaydır (TBR'e Ekle) ->");
         btnSwipeRight.setIcon(PixelArtRenderer.getMenuPixelIcon("BOOKMARK", 16));
         btnSwipeRight.addActionListener(e -> swipeRightAction.run());
 
@@ -830,7 +706,7 @@ public class MainFrame extends JFrame {
         swipeButtons.add(btnSwipeRight);
 
         final Point[] dragStart = {null};
-        MouseAdapter swipeGesture = new MouseAdapter() {
+        flashcard.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
                 dragStart[0] = e.getPoint();
@@ -840,16 +716,12 @@ public class MainFrame extends JFrame {
             public void mouseReleased(MouseEvent e) {
                 if (dragStart[0] != null) {
                     int dx = e.getX() - dragStart[0].x;
-                    if (dx > 75) {
-                        swipeRightAction.run();
-                    } else if (dx < -75) {
-                        swipeLeftAction.run();
-                    }
+                    if (dx > 75) swipeRightAction.run();
+                    else if (dx < -75) swipeLeftAction.run();
                     dragStart[0] = null;
                 }
             }
-        };
-        flashcard.addMouseListener(swipeGesture);
+        });
 
         flashcard.add(topMeta, BorderLayout.NORTH);
         flashcard.add(lblCover, BorderLayout.WEST);
@@ -862,7 +734,7 @@ public class MainFrame extends JFrame {
     }
 
     // =========================================================================
-    // SAYFA 3: KİTAP DETAY SAYFASI (Tasarım Defteri Sayfa 3)
+    // SAYFA 3: KİTAP DETAY SAYFASI
     // =========================================================================
 
     public void showBookDetailPage(int bookId) {
@@ -879,13 +751,12 @@ public class MainFrame extends JFrame {
         }
         if (b == null) return;
 
-        JPanel mainContent = new JPanel();
+        ScrollablePanel mainContent = new ScrollablePanel();
         mainContent.setLayout(new BoxLayout(mainContent, BoxLayout.Y_AXIS));
         mainContent.setBackground(Theme.BG_MINT_WHITE);
-        mainContent.setBorder(BorderFactory.createEmptyBorder(20, 26, 28, 26));
+        mainContent.setBorder(BorderFactory.createEmptyBorder(16, 20, 22, 20));
 
-        // ÜST KART: Kitap Kapak Fotoğrafı + Bilgiler + Okuma/Favori Butonları
-        JPanel topBookCard = new JPanel(new BorderLayout(26, 0));
+        JPanel topBookCard = new JPanel(new BorderLayout(20, 0));
         topBookCard.setBackground(Color.WHITE);
         topBookCard.setBorder(Theme.cardBorder());
         topBookCard.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -893,17 +764,17 @@ public class MainFrame extends JFrame {
         JPanel leftColumn = new JPanel();
         leftColumn.setOpaque(false);
         leftColumn.setLayout(new BoxLayout(leftColumn, BoxLayout.Y_AXIS));
-        leftColumn.setPreferredSize(new Dimension(240, 445));
+        leftColumn.setPreferredSize(new Dimension(210, 420));
 
         JLabel lblCover = new JLabel("", JLabel.CENTER);
         lblCover.setAlignmentX(Component.CENTER_ALIGNMENT);
-        PixelArtRenderer.loadBookCoverIntoLabel(lblCover, b.title, b.authorsText, b.categoryName, b.thumbnailUrl, 185, 265);
+        PixelArtRenderer.loadBookCoverIntoLabel(lblCover, b.title, b.authorsText, b.categoryName, b.thumbnailUrl, 165, 235);
 
         JButton btnFav = b.isFavorite
-                ? Theme.createDangerButton("Favorilerimden Çıkar")
+                ? Theme.createDangerButton("Favorilerden Çıkar")
                 : Theme.createPrimaryButton("Favorilere Ekle");
-        btnFav.setIcon(PixelArtRenderer.getMenuPixelIcon("HEART", 16));
-        btnFav.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        btnFav.setIcon(PixelArtRenderer.getMenuPixelIcon("HEART", 15));
+        btnFav.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
         btnFav.setAlignmentX(Component.CENTER_ALIGNMENT);
         btnFav.addActionListener(e -> {
             try {
@@ -917,50 +788,49 @@ public class MainFrame extends JFrame {
         JButton btnOkudum = "OKUDUM".equals(b.readingStatus)
                 ? Theme.createPrimaryButton("[Seçili] Okudum")
                 : Theme.createOutlineButton("Okudum");
-        btnOkudum.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        btnOkudum.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         btnOkudum.setAlignmentX(Component.CENTER_ALIGNMENT);
         btnOkudum.addActionListener(e -> updateBookStatusAndReload(b.bookId, "OKUDUM"));
 
         JButton btnOkuyorum = "SU_AN_OKUYORUM".equals(b.readingStatus)
                 ? Theme.createPrimaryButton("[Seçili] Şu An Okuyorum")
                 : Theme.createOutlineButton("Şu An Okuyorum");
-        btnOkuyorum.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        btnOkuyorum.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         btnOkuyorum.setAlignmentX(Component.CENTER_ALIGNMENT);
         btnOkuyorum.addActionListener(e -> updateBookStatusAndReload(b.bookId, "SU_AN_OKUYORUM"));
 
         JButton btnTbr = "TBR".equals(b.readingStatus)
-                ? Theme.createPrimaryButton("[Seçili] TBR Listesinde")
+                ? Theme.createPrimaryButton("[Seçili] TBR")
                 : Theme.createOutlineButton("TBR Listesine Ekle");
-        btnTbr.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        btnTbr.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         btnTbr.setAlignmentX(Component.CENTER_ALIGNMENT);
         btnTbr.addActionListener(e -> updateBookStatusAndReload(b.bookId, "TBR"));
 
         leftColumn.add(lblCover);
-        leftColumn.add(Box.createVerticalStrut(12));
+        leftColumn.add(Box.createVerticalStrut(10));
         leftColumn.add(btnFav);
-        leftColumn.add(Box.createVerticalStrut(6));
+        leftColumn.add(Box.createVerticalStrut(5));
         leftColumn.add(btnOkudum);
-        leftColumn.add(Box.createVerticalStrut(6));
+        leftColumn.add(Box.createVerticalStrut(5));
         leftColumn.add(btnOkuyorum);
-        leftColumn.add(Box.createVerticalStrut(6));
+        leftColumn.add(Box.createVerticalStrut(5));
         leftColumn.add(btnTbr);
 
         if (b.isInKitapligim() || "TBR".equals(b.readingStatus)) {
-            leftColumn.add(Box.createVerticalStrut(6));
+            leftColumn.add(Box.createVerticalStrut(5));
             JButton btnRemoveShelf = Theme.createDangerButton("Kitaplığımdan Kaldır");
-            btnRemoveShelf.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+            btnRemoveShelf.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
             btnRemoveShelf.setAlignmentX(Component.CENTER_ALIGNMENT);
             btnRemoveShelf.addActionListener(e -> updateBookStatusAndReload(b.bookId, "YOK"));
             leftColumn.add(btnRemoveShelf);
         }
 
-        // Sağ: Kitap Adı, Türü, Çıkış Senesi, Sayfa Sayısı, Genel Puan, Özet
         JPanel rightInfo = new JPanel();
         rightInfo.setOpaque(false);
         rightInfo.setLayout(new BoxLayout(rightInfo, BoxLayout.Y_AXIS));
 
         JLabel lblBookTitle = new JLabel(b.title + (b.subtitle != null && !b.subtitle.isEmpty() ? " - " + b.subtitle : ""));
-        lblBookTitle.setFont(new Font("Segoe UI", Font.BOLD, 24));
+        lblBookTitle.setFont(Theme.FONT_TITLE);
         lblBookTitle.setForeground(Theme.DARK_FOREST);
         lblBookTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
@@ -969,17 +839,17 @@ public class MainFrame extends JFrame {
         lblAuthors.setForeground(Theme.PRIMARY_GREEN);
         lblAuthors.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JPanel badgesRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel badgesRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         badgesRow.setOpaque(false);
         badgesRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        badgesRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        badgesRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
 
-        badgesRow.add(createInfoBadge("Kitap Türü: " + b.categoryName));
-        badgesRow.add(createInfoBadge("Çıkış Senesi: " + b.publishedYear));
-        badgesRow.add(createInfoBadge("Sayfa Sayısı: " + b.numPages));
-        badgesRow.add(createInfoBadge(String.format("Genel Puan: %.2f / 5.00 (%d değerlendirme)", b.averageRating, b.ratingsCount)));
+        badgesRow.add(createInfoBadge("Tür: " + b.categoryName));
+        badgesRow.add(createInfoBadge("Yıl: " + b.publishedYear));
+        badgesRow.add(createInfoBadge("Sayfa: " + b.numPages));
+        badgesRow.add(createInfoBadge(String.format("Genel Puan: %.2f / 5.00 (%d oy)", b.averageRating, b.ratingsCount)));
 
-        JLabel lblDescHeader = new JLabel("Kitap Özeti:");
+        JLabel lblDescHeader = new JLabel("Özet:");
         lblDescHeader.setFont(Theme.FONT_BOLD);
         lblDescHeader.setForeground(Theme.DARK_FOREST);
         lblDescHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -991,30 +861,30 @@ public class MainFrame extends JFrame {
         txtDesc.setLineWrap(true);
         txtDesc.setWrapStyleWord(true);
         txtDesc.setEditable(false);
-        txtDesc.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        txtDesc.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
         JScrollPane descScroll = new JScrollPane(txtDesc);
         descScroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER_GREEN));
-        descScroll.setPreferredSize(new Dimension(600, 175));
+        descScroll.setPreferredSize(new Dimension(400, 165));
         descScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         rightInfo.add(lblBookTitle);
-        rightInfo.add(Box.createVerticalStrut(6));
+        rightInfo.add(Box.createVerticalStrut(4));
         rightInfo.add(lblAuthors);
-        rightInfo.add(Box.createVerticalStrut(12));
+        rightInfo.add(Box.createVerticalStrut(10));
         rightInfo.add(badgesRow);
-        rightInfo.add(Box.createVerticalStrut(14));
+        rightInfo.add(Box.createVerticalStrut(10));
         rightInfo.add(lblDescHeader);
-        rightInfo.add(Box.createVerticalStrut(6));
+        rightInfo.add(Box.createVerticalStrut(4));
         rightInfo.add(descScroll);
 
         topBookCard.add(leftColumn, BorderLayout.WEST);
         topBookCard.add(rightInfo, BorderLayout.CENTER);
 
         mainContent.add(topBookCard);
-        mainContent.add(Box.createVerticalStrut(20));
+        mainContent.add(Box.createVerticalStrut(16));
 
-        // ORTA KART: DİĞER KULLANICILARIN KENDİ SAYFALARINA EKLEDİĞİ KİTAP ALINTILARININ EN POPÜLER 3 TANESİ
+        // ORTA KART: EN POPÜLER 3 ALINTI
         JPanel quotesCard = new JPanel();
         quotesCard.setLayout(new BoxLayout(quotesCard, BoxLayout.Y_AXIS));
         quotesCard.setBackground(Color.WHITE);
@@ -1025,22 +895,21 @@ public class MainFrame extends JFrame {
         quoteHeaderRow.setOpaque(false);
         quoteHeaderRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblTopQuotes = new JLabel("Diğer Kullanıcıların Bu Kitap İçin Eklediği En Popüler 3 Alıntı",
-                PixelArtRenderer.getMenuPixelIcon("QUOTE", 18), JLabel.LEFT);
+        JLabel lblTopQuotes = new JLabel("En Popüler 3 Alıntı", PixelArtRenderer.getMenuPixelIcon("QUOTE", 18), JLabel.LEFT);
         lblTopQuotes.setFont(Theme.FONT_SUBTITLE);
         lblTopQuotes.setForeground(Theme.DARK_FOREST);
 
-        JButton btnQuickAddQuote = Theme.createOutlineButton("+ Bu Kitaba Alıntı Ekle");
+        JButton btnQuickAddQuote = Theme.createOutlineButton("+ Alıntı Ekle");
         btnQuickAddQuote.addActionListener(e -> {
             String qText = JOptionPane.showInputDialog(this,
-                    "\"" + b.title + "\" kitabı için alıntı cümlenizi yazınız:",
-                    "Kitaba Alıntı Ekle", JOptionPane.PLAIN_MESSAGE);
+                    "\"" + b.title + "\" için alıntı yazınız:",
+                    "Alıntı Ekle", JOptionPane.PLAIN_MESSAGE);
             if (qText != null && !qText.trim().isEmpty()) {
                 try {
                     db.addQuote(currentUser.userId, b.bookId, qText.trim());
                     showBookDetailPage(b.bookId);
                 } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(this, "Alıntı eklenemedi: " + ex.getMessage());
+                    JOptionPane.showMessageDialog(this, "Hata: " + ex.getMessage());
                 }
             }
         });
@@ -1048,12 +917,12 @@ public class MainFrame extends JFrame {
         quoteHeaderRow.add(lblTopQuotes, BorderLayout.WEST);
         quoteHeaderRow.add(btnQuickAddQuote, BorderLayout.EAST);
         quotesCard.add(quoteHeaderRow);
-        quotesCard.add(Box.createVerticalStrut(10));
+        quotesCard.add(Box.createVerticalStrut(8));
 
         try {
             List<QuoteEntry> top3Quotes = db.getTop3QuotesForBook(b.bookId, currentUser.userId);
             if (top3Quotes.isEmpty()) {
-                JLabel lblNoQ = new JLabel("Bu kitap için henüz alıntı eklenmemiş. İlk alıntıyı siz ekleyebilirsiniz!");
+                JLabel lblNoQ = new JLabel("Henüz alıntı eklenmemiş.");
                 lblNoQ.setFont(Theme.FONT_BODY);
                 lblNoQ.setForeground(Theme.TEXT_MUTED);
                 lblNoQ.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -1061,19 +930,17 @@ public class MainFrame extends JFrame {
             } else {
                 int rank = 1;
                 for (QuoteEntry qe : top3Quotes) {
-                    JPanel qRow = new JPanel(new BorderLayout(12, 0));
+                    JPanel qRow = new JPanel(new BorderLayout(10, 0));
                     qRow.setBackground(Theme.BG_MINT_WHITE);
                     qRow.setBorder(BorderFactory.createCompoundBorder(
                             BorderFactory.createLineBorder(Theme.BORDER_GREEN),
-                            BorderFactory.createEmptyBorder(10, 14, 10, 14)
+                            BorderFactory.createEmptyBorder(8, 12, 8, 12)
                     ));
                     qRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-                    JLabel lblQText = new JLabel("<html><div style='width:720px;'><b>#" + rank + "</b>  \"" +
-                            qe.quoteText + "\" - <b>" + qe.bookTitle + "</b> " +
-                            "<span style='color:#587868;'>(@" + qe.username + ")</span></div></html>");
+                    JLabel lblQText = new JLabel("<html><b>#" + rank + "</b> \"" + qe.quoteText + "\" - <b>" +
+                            qe.bookTitle + "</b> <span style='color:#587868;'>(@" + qe.username + ")</span></html>");
                     lblQText.setFont(Theme.FONT_BODY);
-                    lblQText.setForeground(Theme.TEXT_DARK);
 
                     JButton btnLike = qe.likedByCurrentUser
                             ? Theme.createPrimaryButton("Beğenildi (" + qe.likeCount + ")")
@@ -1091,58 +958,57 @@ public class MainFrame extends JFrame {
                     qRow.add(lblQText, BorderLayout.CENTER);
                     qRow.add(btnLike, BorderLayout.EAST);
                     quotesCard.add(qRow);
-                    quotesCard.add(Box.createVerticalStrut(8));
+                    quotesCard.add(Box.createVerticalStrut(6));
                     rank++;
                 }
             }
         } catch (Exception ex) {
-            quotesCard.add(new JLabel("Alıntılar yüklenemedi: " + ex.getMessage()));
+            quotesCard.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
         mainContent.add(quotesCard);
-        mainContent.add(Box.createVerticalStrut(20));
+        mainContent.add(Box.createVerticalStrut(16));
 
-        // ALT KART: EPILOGUE (YORUM VE PUAN) EKLE & DİĞER KULLANICILARIN EPILOGUE'LARI VE PUANLARI
+        // ALT KART: EPILOGUE EKLE & DİĞER KULLANICILARIN EPILOGUE'LARI
         JPanel epilogueSection = new JPanel();
         epilogueSection.setLayout(new BoxLayout(epilogueSection, BoxLayout.Y_AXIS));
         epilogueSection.setBackground(Color.WHITE);
         epilogueSection.setBorder(Theme.cardBorder());
         epilogueSection.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblEpiHeader = new JLabel("Epilogue (Yorum ve Puan) Ekle & Diğer Kullanıcıların Epilogue'ları",
-                PixelArtRenderer.getMenuPixelIcon("PEN", 18), JLabel.LEFT);
+        JLabel lblEpiHeader = new JLabel("Epilogue", PixelArtRenderer.getMenuPixelIcon("PEN", 18), JLabel.LEFT);
         lblEpiHeader.setFont(Theme.FONT_SUBTITLE);
         lblEpiHeader.setForeground(Theme.DARK_FOREST);
         lblEpiHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JPanel addEpiForm = new JPanel(new BorderLayout(12, 8));
+        JPanel addEpiForm = new JPanel(new BorderLayout(10, 6));
         addEpiForm.setBackground(Theme.BG_MINT_WHITE);
         addEpiForm.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Theme.BORDER_GREEN),
-                BorderFactory.createEmptyBorder(12, 14, 12, 14)
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)
         ));
         addEpiForm.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JPanel ratingTop = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel ratingTop = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         ratingTop.setOpaque(false);
-        ratingTop.add(new JLabel("Bu Kitaba Puanınız ve Yorumunuz (Epilogue):"));
-        String[] stars = {"5 Puan (Başyapıt)", "4 Puan (Çok İyi)", "3 Puan (İyi)", "2 Puan (Orta)", "1 Puan (Zayıf)"};
+        ratingTop.add(new JLabel("Puan:"));
+        String[] stars = {"5 Puan", "4 Puan", "3 Puan", "2 Puan", "1 Puan"};
         JComboBox<String> cmbRating = new JComboBox<>(stars);
         cmbRating.setFont(Theme.FONT_BOLD);
         ratingTop.add(cmbRating);
 
-        JTextArea txtEpiInput = new JTextArea(3, 50);
+        JTextArea txtEpiInput = new JTextArea(3, 40);
         txtEpiInput.setFont(Theme.FONT_BODY);
         txtEpiInput.setLineWrap(true);
         txtEpiInput.setWrapStyleWord(true);
         txtEpiInput.setBorder(Theme.inputBorder());
 
-        JButton btnSaveEpilogue = Theme.createPrimaryButton("Epilogue Gönder / Güncelle");
-        btnSaveEpilogue.setIcon(PixelArtRenderer.getMenuPixelIcon("PEN", 16));
+        JButton btnSaveEpilogue = Theme.createPrimaryButton("Epilogue Ekle / Güncelle");
+        btnSaveEpilogue.setIcon(PixelArtRenderer.getMenuPixelIcon("PEN", 15));
         btnSaveEpilogue.addActionListener(e -> {
             String comment = txtEpiInput.getText().trim();
             if (comment.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Lütfen Epilogue (yorum) metninizi yazınız!", "Uyarı", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Lütfen yorum metninizi yazınız!", "Uyarı", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             int rating = 5 - cmbRating.getSelectedIndex();
@@ -1150,7 +1016,7 @@ public class MainFrame extends JFrame {
                 db.saveEpilogue(currentUser.userId, b.bookId, rating, comment);
                 showBookDetailPage(b.bookId);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Epilogue kaydedilemedi: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Hata: " + ex.getMessage());
             }
         });
 
@@ -1159,14 +1025,14 @@ public class MainFrame extends JFrame {
         addEpiForm.add(btnSaveEpilogue, BorderLayout.EAST);
 
         epilogueSection.add(lblEpiHeader);
-        epilogueSection.add(Box.createVerticalStrut(10));
+        epilogueSection.add(Box.createVerticalStrut(8));
         epilogueSection.add(addEpiForm);
-        epilogueSection.add(Box.createVerticalStrut(16));
+        epilogueSection.add(Box.createVerticalStrut(12));
 
         try {
             List<EpilogueEntry> epilogues = db.getBookEpilogues(b.bookId);
             if (epilogues.isEmpty()) {
-                JLabel lblEmpty = new JLabel("Bu kitap için henüz Epilogue yazılmamış. İlk Epilogue'u siz yazın!");
+                JLabel lblEmpty = new JLabel("Henüz Epilogue yazılmamış.");
                 lblEmpty.setFont(Theme.FONT_BODY);
                 lblEmpty.setForeground(Theme.TEXT_MUTED);
                 epilogueSection.add(lblEmpty);
@@ -1177,19 +1043,15 @@ public class MainFrame extends JFrame {
                         cmbRating.setSelectedIndex(5 - Math.max(1, Math.min(5, ep.rating)));
                     }
                     epilogueSection.add(createEpilogueReviewRow(ep, () -> showBookDetailPage(b.bookId)));
-                    epilogueSection.add(Box.createVerticalStrut(8));
+                    epilogueSection.add(Box.createVerticalStrut(6));
                 }
             }
         } catch (Exception ex) {
-            epilogueSection.add(new JLabel("Epilogue listesi yüklenemedi: " + ex.getMessage()));
+            epilogueSection.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
         mainContent.add(epilogueSection);
-
-        JScrollPane scroll = new JScrollPane(mainContent);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        bookDetailPage.add(scroll, BorderLayout.CENTER);
+        bookDetailPage.add(wrapVerticalScroll(mainContent), BorderLayout.CENTER);
 
         pageLayout.show(pageContainer, "BOOK_DETAIL");
         bookDetailPage.revalidate();
@@ -1201,7 +1063,7 @@ public class MainFrame extends JFrame {
             db.setReadingStatus(currentUser.userId, bookId, status);
             showBookDetailPage(bookId);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Okuma durumu güncellenemedi: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Hata: " + ex.getMessage());
         }
     }
 
@@ -1213,32 +1075,41 @@ public class MainFrame extends JFrame {
         l.setForeground(Theme.DARK_FOREST);
         l.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(Theme.BORDER_GREEN, 1, true),
-                BorderFactory.createEmptyBorder(5, 10, 5, 10)
+                BorderFactory.createEmptyBorder(4, 8, 4, 8)
         ));
         return l;
     }
 
     private JPanel createEpilogueReviewRow(EpilogueEntry ep, Runnable onRefresh) {
         boolean isVerifiedAuthor = "ONAYLI_YAZAR".equalsIgnoreCase(ep.userRoleCode);
-        JPanel row = new JPanel(new BorderLayout(12, 6));
+        JPanel row = new JPanel(new BorderLayout(10, 4));
         row.setBackground(isVerifiedAuthor ? new Color(232, 248, 237) : Theme.BG_MINT_WHITE);
         row.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(isVerifiedAuthor ? Theme.PRIMARY_GREEN : Theme.BORDER_GREEN, isVerifiedAuthor ? 2 : 1),
-                BorderFactory.createEmptyBorder(10, 14, 10, 14)
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)
         ));
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblAvatar = new JLabel(PixelArtRenderer.getPixelAvatarIcon(ep.userAvatar, 42));
-        String roleTag = isVerifiedAuthor ? " <span style='color:#2D6A4F;'>[Onaylı Yazar & Eleştirmen]</span>" : "";
+        JLabel lblAvatar = new JLabel(PixelArtRenderer.getPixelAvatarIcon(ep.userAvatar, 38));
+        String roleTag = isVerifiedAuthor ? " <span style='color:#2D6A4F;'>[Onaylı Yazar]</span>" : "";
 
-        JLabel lblBody = new JLabel("<html><div style='width:680px;'>" +
-                "<b>@" + ep.username + "</b>" + roleTag +
-                "   <span style='color:#B8860B; font-weight:bold;'>Puan: " + ep.rating + "/5 " + ep.getStarString() + "</span><br>" +
-                "<span style='color:#142D22;'>" + ep.epilogueText + "</span></div></html>");
-        lblBody.setFont(Theme.FONT_BODY);
+        JTextArea txtComment = new JTextArea(ep.epilogueText);
+        txtComment.setFont(Theme.FONT_BODY);
+        txtComment.setForeground(Theme.TEXT_DARK);
+        txtComment.setOpaque(false);
+        txtComment.setEditable(false);
+        txtComment.setLineWrap(true);
+        txtComment.setWrapStyleWord(true);
+
+        JPanel centerBox = new JPanel(new BorderLayout(0, 3));
+        centerBox.setOpaque(false);
+        JLabel lblMeta = new JLabel("<html><b>@" + ep.username + "</b>" + roleTag +
+                "  <span style='color:#B8860B; font-weight:bold;'>Puan: " + ep.rating + "/5</span></html>");
+        centerBox.add(lblMeta, BorderLayout.NORTH);
+        centerBox.add(txtComment, BorderLayout.CENTER);
 
         row.add(lblAvatar, BorderLayout.WEST);
-        row.add(lblBody, BorderLayout.CENTER);
+        row.add(centerBox, BorderLayout.CENTER);
 
         if (ep.userId == currentUser.userId || currentUser.canManageUsers) {
             JButton btnDel = Theme.createDangerButton("Sil");
@@ -1256,53 +1127,37 @@ public class MainFrame extends JFrame {
     }
 
     // =========================================================================
-    // SAYFA 4: KİTAPLIĞIM SAYFASI (Tasarım Defteri Sayfa 3)
+    // SAYFA 4: KİTAPLIĞIM SAYFASI
     // =========================================================================
 
     public void showKitapligimPage() {
         kitapligimPage.removeAll();
         kitapligimPage.setBackground(Theme.BG_MINT_WHITE);
 
-        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
+        JPanel wrapper = new JPanel(new BorderLayout(0, 12));
         wrapper.setBackground(Theme.BG_MINT_WHITE);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(20, 26, 26, 26));
+        wrapper.setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
 
-        JPanel topHeader = new JPanel(new BorderLayout());
-        topHeader.setBackground(Color.WHITE);
-        topHeader.setBorder(Theme.cardBorder());
-
-        JLabel lblTitle = new JLabel("Kitaplığım - Şu An Okuduklarım ve Önceden Okuduklarım",
-                PixelArtRenderer.getMenuPixelIcon("BOOK", 22), JLabel.LEFT);
+        JLabel lblTitle = new JLabel("Kitaplığım", PixelArtRenderer.getMenuPixelIcon("BOOK", 20), JLabel.LEFT);
         lblTitle.setFont(Theme.FONT_TITLE);
         lblTitle.setForeground(Theme.DARK_FOREST);
 
-        JLabel lblSub = new JLabel("Kitapların kapak fotoğrafları, isimleri ve okuma statüleri burada yer alır. Kapağa basınca kitabın sayfasına gidilir.");
-        lblSub.setFont(Theme.FONT_SMALL_BOLD);
-        lblSub.setForeground(Theme.PRIMARY_GREEN);
-
-        JPanel titleStack = new JPanel();
-        titleStack.setOpaque(false);
-        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
-        titleStack.add(lblTitle);
-        titleStack.add(Box.createVerticalStrut(4));
-        titleStack.add(lblSub);
-
-        topHeader.add(titleStack, BorderLayout.WEST);
-
-        JPanel grid = new JPanel(new GridLayout(0, 4, 16, 16));
+        ScrollablePanel gridWrap = new ScrollablePanel(new BorderLayout());
+        gridWrap.setOpaque(false);
+        JPanel grid = new JPanel(new GridLayout(0, 5, 10, 12));
         grid.setOpaque(false);
 
         try {
             List<Book> shelfBooks = db.getUserKitaplikBooks(currentUser.userId);
             if (shelfBooks.isEmpty()) {
-                grid.add(createEmptySlotCard("Kitaplığınızda henüz kitap yok. Kitap sayfalarından 'Okudum' veya 'Şu An Okuyorum' seçebilirsiniz."));
+                grid.add(createEmptySlotCard("Henüz kitap yok"));
             } else {
                 for (Book b : shelfBooks) {
                     JPanel controls = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
                     controls.setOpaque(false);
 
                     String toggleTarget = "OKUDUM".equals(b.readingStatus) ? "SU_AN_OKUYORUM" : "OKUDUM";
-                    String toggleLabel = "OKUDUM".equals(b.readingStatus) ? "Okuyorum Yap" : "Okudum Yap";
+                    String toggleLabel = "OKUDUM".equals(b.readingStatus) ? "Okuyorum" : "Okudum";
 
                     JButton btnSwitch = Theme.createOutlineButton(toggleLabel);
                     btnSwitch.setFont(Theme.FONT_SMALL);
@@ -1331,19 +1186,12 @@ public class MainFrame extends JFrame {
                 }
             }
         } catch (Exception ex) {
-            grid.add(new JLabel("Kitaplığım yüklenemedi: " + ex.getMessage()));
+            grid.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
-        JPanel gridNorthWrap = new JPanel(new BorderLayout());
-        gridNorthWrap.setOpaque(false);
-        gridNorthWrap.add(grid, BorderLayout.NORTH);
-
-        JScrollPane scroll = new JScrollPane(gridNorthWrap);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-
-        wrapper.add(topHeader, BorderLayout.NORTH);
-        wrapper.add(scroll, BorderLayout.CENTER);
+        gridWrap.add(grid, BorderLayout.NORTH);
+        wrapper.add(lblTitle, BorderLayout.NORTH);
+        wrapper.add(wrapVerticalScroll(gridWrap), BorderLayout.CENTER);
         kitapligimPage.add(wrapper, BorderLayout.CENTER);
 
         pageLayout.show(pageContainer, "KITAPLIGIM");
@@ -1352,59 +1200,42 @@ public class MainFrame extends JFrame {
     }
 
     // =========================================================================
-    // SAYFA 5: EPILOGUE SAYFASI (Tasarım Defteri Sayfa 3 - eski adıyla Yorumlarım)
+    // SAYFA 5: EPILOGUE SAYFASI
     // =========================================================================
 
     public void showEpiloguePage() {
         epiloguePage.removeAll();
         epiloguePage.setBackground(Theme.BG_MINT_WHITE);
 
-        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
+        JPanel wrapper = new JPanel(new BorderLayout(0, 12));
         wrapper.setBackground(Theme.BG_MINT_WHITE);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(20, 26, 26, 26));
+        wrapper.setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
 
-        JPanel topHeader = new JPanel(new BorderLayout());
-        topHeader.setBackground(Color.WHITE);
-        topHeader.setBorder(Theme.cardBorder());
-
-        JLabel lblTitle = new JLabel("Epilogue - Kitap İncelemelerim ve Puanlarım",
-                PixelArtRenderer.getMenuPixelIcon("PEN", 22), JLabel.LEFT);
+        JLabel lblTitle = new JLabel("Epilogue", PixelArtRenderer.getMenuPixelIcon("PEN", 20), JLabel.LEFT);
         lblTitle.setFont(Theme.FONT_TITLE);
         lblTitle.setForeground(Theme.DARK_FOREST);
 
-        JLabel lblSub = new JLabel("Hangi kitaba ne yorum (Epilogue) yaptığınız ve kaç puan verdiğiniz aşağıda listelenir. Buradan düzenleyebilir veya silebilirsiniz.");
-        lblSub.setFont(Theme.FONT_SMALL_BOLD);
-        lblSub.setForeground(Theme.PRIMARY_GREEN);
-
-        JPanel titleStack = new JPanel();
-        titleStack.setOpaque(false);
-        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
-        titleStack.add(lblTitle);
-        titleStack.add(Box.createVerticalStrut(4));
-        titleStack.add(lblSub);
-        topHeader.add(titleStack, BorderLayout.WEST);
-
-        JPanel listPanel = new JPanel();
+        ScrollablePanel listPanel = new ScrollablePanel();
         listPanel.setOpaque(false);
         listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
 
         try {
             List<EpilogueEntry> myEpilogues = db.getUserEpilogues(currentUser.userId);
             if (myEpilogues.isEmpty()) {
-                JLabel lblEmpty = new JLabel("Henüz hiçbir kitaba Epilogue yazmadınız. Herhangi bir kitabın sayfasından Epilogue ekleyebilirsiniz.");
+                JLabel lblEmpty = new JLabel("Henüz Epilogue yazmadınız.");
                 lblEmpty.setFont(Theme.FONT_SUBTITLE);
                 lblEmpty.setForeground(Theme.TEXT_MUTED);
                 listPanel.add(lblEmpty);
             } else {
                 for (EpilogueEntry ep : myEpilogues) {
-                    JPanel card = new JPanel(new BorderLayout(18, 0));
+                    JPanel card = new JPanel(new BorderLayout(14, 0));
                     card.setBackground(Color.WHITE);
                     card.setBorder(Theme.cardBorder());
-                    card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 145));
+                    card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 130));
 
                     JLabel lblCover = new JLabel();
                     lblCover.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                    PixelArtRenderer.loadBookCoverIntoLabel(lblCover, ep.bookTitle, ep.bookAuthors, "", ep.bookThumbnail, 75, 108);
+                    PixelArtRenderer.loadBookCoverIntoLabel(lblCover, ep.bookTitle, ep.bookAuthors, "", ep.bookThumbnail, 68, 98);
                     lblCover.addMouseListener(new MouseAdapter() {
                         @Override
                         public void mouseClicked(MouseEvent e) {
@@ -1412,11 +1243,10 @@ public class MainFrame extends JFrame {
                         }
                     });
 
-                    JPanel centerInfo = new JPanel();
+                    JPanel centerInfo = new JPanel(new BorderLayout(0, 4));
                     centerInfo.setOpaque(false);
-                    centerInfo.setLayout(new BoxLayout(centerInfo, BoxLayout.Y_AXIS));
 
-                    JLabel lblBook = new JLabel(ep.bookTitle + " - " + ep.bookAuthors);
+                    JLabel lblBook = new JLabel(ep.bookTitle + " - " + ep.bookAuthors + "   (Puan: " + ep.rating + "/5)");
                     lblBook.setFont(Theme.FONT_SUBTITLE);
                     lblBook.setForeground(Theme.DARK_FOREST);
                     lblBook.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -1427,20 +1257,18 @@ public class MainFrame extends JFrame {
                         }
                     });
 
-                    JLabel lblStars = new JLabel("Verdiğim Puan: " + ep.rating + " / 5  " + ep.getStarString());
-                    lblStars.setFont(Theme.FONT_BOLD);
-                    lblStars.setForeground(Theme.GOLD_STAR.darker());
+                    JTextArea txtEpi = new JTextArea(ep.epilogueText);
+                    txtEpi.setFont(Theme.FONT_BODY);
+                    txtEpi.setForeground(Theme.TEXT_DARK);
+                    txtEpi.setOpaque(false);
+                    txtEpi.setEditable(false);
+                    txtEpi.setLineWrap(true);
+                    txtEpi.setWrapStyleWord(true);
 
-                    JLabel lblText = new JLabel("<html><div style='width:680px; color:#142D22;'>\"" + ep.epilogueText + "\"</div></html>");
-                    lblText.setFont(Theme.FONT_BODY);
+                    centerInfo.add(lblBook, BorderLayout.NORTH);
+                    centerInfo.add(txtEpi, BorderLayout.CENTER);
 
-                    centerInfo.add(lblBook);
-                    centerInfo.add(Box.createVerticalStrut(4));
-                    centerInfo.add(lblStars);
-                    centerInfo.add(Box.createVerticalStrut(6));
-                    centerInfo.add(lblText);
-
-                    JPanel actionBtns = new JPanel(new GridLayout(3, 1, 0, 6));
+                    JPanel actionBtns = new JPanel(new GridLayout(3, 1, 0, 4));
                     actionBtns.setOpaque(false);
 
                     JButton btnGoBook = Theme.createOutlineButton("Kitaba Git");
@@ -1453,16 +1281,11 @@ public class MainFrame extends JFrame {
 
                     JButton btnDelete = Theme.createDangerButton("Sil");
                     btnDelete.addActionListener(e -> {
-                        int c = JOptionPane.showConfirmDialog(this,
-                                "\"" + ep.bookTitle + "\" kitabına yazdığınız Epilogue silinsin mi?",
-                                "Epilogue Sil", JOptionPane.YES_NO_OPTION);
-                        if (c == JOptionPane.YES_OPTION) {
-                            try {
-                                db.deleteEpilogue(ep.epilogueId);
-                                showEpiloguePage();
-                            } catch (Exception ex) {
-                                JOptionPane.showMessageDialog(this, "Silinemedi: " + ex.getMessage());
-                            }
+                        try {
+                            db.deleteEpilogue(ep.epilogueId);
+                            showEpiloguePage();
+                        } catch (Exception ex) {
+                            JOptionPane.showMessageDialog(this, "Silinemedi: " + ex.getMessage());
                         }
                     });
 
@@ -1475,19 +1298,15 @@ public class MainFrame extends JFrame {
                     card.add(actionBtns, BorderLayout.EAST);
 
                     listPanel.add(card);
-                    listPanel.add(Box.createVerticalStrut(12));
+                    listPanel.add(Box.createVerticalStrut(10));
                 }
             }
         } catch (Exception ex) {
-            listPanel.add(new JLabel("Epilogue kayıtları yüklenemedi: " + ex.getMessage()));
+            listPanel.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
-        JScrollPane scroll = new JScrollPane(listPanel);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-
-        wrapper.add(topHeader, BorderLayout.NORTH);
-        wrapper.add(scroll, BorderLayout.CENTER);
+        wrapper.add(lblTitle, BorderLayout.NORTH);
+        wrapper.add(wrapVerticalScroll(listPanel), BorderLayout.CENTER);
         epiloguePage.add(wrapper, BorderLayout.CENTER);
 
         pageLayout.show(pageContainer, "EPILOGUE");
@@ -1501,7 +1320,7 @@ public class MainFrame extends JFrame {
         JComboBox<String> cmb = new JComboBox<>(stars);
         cmb.setSelectedIndex(5 - Math.max(1, Math.min(5, ep.rating)));
 
-        JTextArea area = new JTextArea(ep.epilogueText, 4, 36);
+        JTextArea area = new JTextArea(ep.epilogueText, 4, 34);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
 
@@ -1516,57 +1335,42 @@ public class MainFrame extends JFrame {
                 db.saveEpilogue(currentUser.userId, ep.bookId, newRating, area.getText().trim());
                 showEpiloguePage();
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Güncellenemedi: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Hata: " + ex.getMessage());
             }
         }
     }
 
     // =========================================================================
-    // SAYFA 6: TBR (OKUMAK İSTEDİKLERİM) SAYFASI (Tasarım Defteri Sayfa 3)
+    // SAYFA 6: TBR SAYFASI
     // =========================================================================
 
     public void showTbrPage() {
         tbrPage.removeAll();
         tbrPage.setBackground(Theme.BG_MINT_WHITE);
 
-        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
+        JPanel wrapper = new JPanel(new BorderLayout(0, 12));
         wrapper.setBackground(Theme.BG_MINT_WHITE);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(20, 26, 26, 26));
+        wrapper.setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
 
-        JPanel topHeader = new JPanel(new BorderLayout());
-        topHeader.setBackground(Color.WHITE);
-        topHeader.setBorder(Theme.cardBorder());
-
-        JLabel lblTitle = new JLabel("TBR (To Be Read - Okumak İstediklerim)",
-                PixelArtRenderer.getMenuPixelIcon("BOOKMARK", 22), JLabel.LEFT);
+        JLabel lblTitle = new JLabel("TBR (Okumak İstediklerim)", PixelArtRenderer.getMenuPixelIcon("BOOKMARK", 20), JLabel.LEFT);
         lblTitle.setFont(Theme.FONT_TITLE);
         lblTitle.setForeground(Theme.DARK_FOREST);
 
-        JLabel lblSub = new JLabel("TBR listesine eklediğiniz kitaplar burada gözükür. Buradan kitapları silebilir veya okumaya başlayabilirsiniz.");
-        lblSub.setFont(Theme.FONT_SMALL_BOLD);
-        lblSub.setForeground(Theme.PRIMARY_GREEN);
-
-        JPanel titleStack = new JPanel();
-        titleStack.setOpaque(false);
-        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
-        titleStack.add(lblTitle);
-        titleStack.add(Box.createVerticalStrut(4));
-        titleStack.add(lblSub);
-        topHeader.add(titleStack, BorderLayout.WEST);
-
-        JPanel grid = new JPanel(new GridLayout(0, 4, 16, 16));
+        ScrollablePanel gridWrap = new ScrollablePanel(new BorderLayout());
+        gridWrap.setOpaque(false);
+        JPanel grid = new JPanel(new GridLayout(0, 5, 10, 12));
         grid.setOpaque(false);
 
         try {
             List<Book> tbrBooks = db.getUserTbrBooks(currentUser.userId);
             if (tbrBooks.isEmpty()) {
-                grid.add(createEmptySlotCard("TBR listenizde henüz kitap yok. 'Öneri'dir' Flashcard ekranından sağa kaydırarak ekleyebilirsiniz!"));
+                grid.add(createEmptySlotCard("TBR listeniz boş"));
             } else {
                 for (Book b : tbrBooks) {
                     JPanel controls = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
                     controls.setOpaque(false);
 
-                    JButton btnStartRead = Theme.createOutlineButton("Okumaya Başla");
+                    JButton btnStartRead = Theme.createOutlineButton("Okuyorum");
                     btnStartRead.setFont(Theme.FONT_SMALL);
                     btnStartRead.addActionListener(e -> {
                         try {
@@ -1577,7 +1381,7 @@ public class MainFrame extends JFrame {
                         }
                     });
 
-                    JButton btnRemove = Theme.createDangerButton("TBR'den Sil");
+                    JButton btnRemove = Theme.createDangerButton("Sil");
                     btnRemove.addActionListener(e -> {
                         try {
                             db.setReadingStatus(currentUser.userId, b.bookId, "YOK");
@@ -1593,19 +1397,12 @@ public class MainFrame extends JFrame {
                 }
             }
         } catch (Exception ex) {
-            grid.add(new JLabel("TBR listesi yüklenemedi: " + ex.getMessage()));
+            grid.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
-        JPanel gridNorthWrap = new JPanel(new BorderLayout());
-        gridNorthWrap.setOpaque(false);
-        gridNorthWrap.add(grid, BorderLayout.NORTH);
-
-        JScrollPane scroll = new JScrollPane(gridNorthWrap);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-
-        wrapper.add(topHeader, BorderLayout.NORTH);
-        wrapper.add(scroll, BorderLayout.CENTER);
+        gridWrap.add(grid, BorderLayout.NORTH);
+        wrapper.add(lblTitle, BorderLayout.NORTH);
+        wrapper.add(wrapVerticalScroll(gridWrap), BorderLayout.CENTER);
         tbrPage.add(wrapper, BorderLayout.CENTER);
 
         pageLayout.show(pageContainer, "TBR");
@@ -1614,48 +1411,33 @@ public class MainFrame extends JFrame {
     }
 
     // =========================================================================
-    // SAYFA 7: FAVORİLERİM SAYFASI (Tasarım Defteri Sayfa 3)
+    // SAYFA 7: FAVORİLERİM SAYFASI
     // =========================================================================
 
     public void showFavoritesPage() {
         favoritesPage.removeAll();
         favoritesPage.setBackground(Theme.BG_MINT_WHITE);
 
-        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
+        JPanel wrapper = new JPanel(new BorderLayout(0, 12));
         wrapper.setBackground(Theme.BG_MINT_WHITE);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(20, 26, 26, 26));
+        wrapper.setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
 
-        JPanel topHeader = new JPanel(new BorderLayout());
-        topHeader.setBackground(Color.WHITE);
-        topHeader.setBorder(Theme.cardBorder());
-
-        JLabel lblTitle = new JLabel("Favorilerim - Favorilere Eklediğim Kitaplar",
-                PixelArtRenderer.getMenuPixelIcon("HEART", 22), JLabel.LEFT);
+        JLabel lblTitle = new JLabel("Favorilerim", PixelArtRenderer.getMenuPixelIcon("HEART", 20), JLabel.LEFT);
         lblTitle.setFont(Theme.FONT_TITLE);
         lblTitle.setForeground(Theme.DARK_FOREST);
 
-        JLabel lblSub = new JLabel("Favorilerinize eklediğiniz kitaplar burada gözükür. Kapağa tıklayarak kitap sayfasına gidebilir veya favorilerden kaldırabilirsiniz.");
-        lblSub.setFont(Theme.FONT_SMALL_BOLD);
-        lblSub.setForeground(Theme.PRIMARY_GREEN);
-
-        JPanel titleStack = new JPanel();
-        titleStack.setOpaque(false);
-        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
-        titleStack.add(lblTitle);
-        titleStack.add(Box.createVerticalStrut(4));
-        titleStack.add(lblSub);
-        topHeader.add(titleStack, BorderLayout.WEST);
-
-        JPanel grid = new JPanel(new GridLayout(0, 4, 16, 16));
+        ScrollablePanel gridWrap = new ScrollablePanel(new BorderLayout());
+        gridWrap.setOpaque(false);
+        JPanel grid = new JPanel(new GridLayout(0, 5, 10, 12));
         grid.setOpaque(false);
 
         try {
             List<Book> favBooks = db.getUserFavoriteBooks(currentUser.userId);
             if (favBooks.isEmpty()) {
-                grid.add(createEmptySlotCard("Henüz favorilerinize kitap eklemediniz."));
+                grid.add(createEmptySlotCard("Favori kitap yok"));
             } else {
                 for (Book b : favBooks) {
-                    JButton btnUnfav = Theme.createDangerButton("Favoriler'den Kaldır");
+                    JButton btnUnfav = Theme.createDangerButton("Kaldır");
                     btnUnfav.addActionListener(e -> {
                         try {
                             db.toggleFavorite(currentUser.userId, b.bookId);
@@ -1668,19 +1450,12 @@ public class MainFrame extends JFrame {
                 }
             }
         } catch (Exception ex) {
-            grid.add(new JLabel("Favorilerim yüklenemedi: " + ex.getMessage()));
+            grid.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
-        JPanel gridNorthWrap = new JPanel(new BorderLayout());
-        gridNorthWrap.setOpaque(false);
-        gridNorthWrap.add(grid, BorderLayout.NORTH);
-
-        JScrollPane scroll = new JScrollPane(gridNorthWrap);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-
-        wrapper.add(topHeader, BorderLayout.NORTH);
-        wrapper.add(scroll, BorderLayout.CENTER);
+        gridWrap.add(grid, BorderLayout.NORTH);
+        wrapper.add(lblTitle, BorderLayout.NORTH);
+        wrapper.add(wrapVerticalScroll(gridWrap), BorderLayout.CENTER);
         favoritesPage.add(wrapper, BorderLayout.CENTER);
 
         pageLayout.show(pageContainer, "FAVORITES");
@@ -1689,49 +1464,37 @@ public class MainFrame extends JFrame {
     }
 
     // =========================================================================
-    // SAYFA 8: ALINTILARIM SAYFASI (Tasarım Defteri Sayfa 4)
+    // SAYFA 8: ALINTILARIM SAYFASI
     // =========================================================================
 
     public void showQuotesPage() {
         quotesPage.removeAll();
         quotesPage.setBackground(Theme.BG_MINT_WHITE);
 
-        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
+        JPanel wrapper = new JPanel(new BorderLayout(0, 14));
         wrapper.setBackground(Theme.BG_MINT_WHITE);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(20, 26, 26, 26));
+        wrapper.setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
 
-        // Üst: Yeni Alıntı Ekleme Kartı (Arama kutusunun ve manuel textbox'ın ne işe yaradığı direkt görünür!)
         JPanel addQuoteCard = new JPanel();
         addQuoteCard.setLayout(new BoxLayout(addQuoteCard, BoxLayout.Y_AXIS));
         addQuoteCard.setBackground(Color.WHITE);
         addQuoteCard.setBorder(Theme.cardBorder());
 
-        JLabel lblTitle = new JLabel("Alıntılarım - Kitap Alıntıları Koleksiyonum",
-                PixelArtRenderer.getMenuPixelIcon("QUOTE", 22), JLabel.LEFT);
+        JLabel lblTitle = new JLabel("Alıntılarım", PixelArtRenderer.getMenuPixelIcon("QUOTE", 20), JLabel.LEFT);
         lblTitle.setFont(Theme.FONT_TITLE);
         lblTitle.setForeground(Theme.DARK_FOREST);
         lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel lblStep1Explain = new JLabel(
-                "1. ADIM (KİTAP ARAMA KUTUSU): Alıntı ekleyeceğiniz kitabın adını, yazarını veya türünü aşağıdaki arama kutusuna yazıp 'Kitap Ara' butonuna basın ve sağdaki listeden kitabı seçin:"
-        );
-        lblStep1Explain.setFont(Theme.FONT_SMALL_BOLD);
-        lblStep1Explain.setForeground(Theme.PRIMARY_GREEN);
-        lblStep1Explain.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JPanel bookSearchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
+        JPanel bookSearchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         bookSearchRow.setOpaque(false);
         bookSearchRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JTextField txtFindBook = Theme.createPlaceholderTextField(
-                24,
-                "Alıntı ekleyeceğiniz kitabın adını buraya yazıp aratın (Örn: Gilead, Spider's Web)..."
-        );
+        JTextField txtFindBook = Theme.createPlaceholderTextField(18, "Kitap adı ara...");
         JButton btnFindBook = Theme.createOutlineButton("Kitap Ara");
-        btnFindBook.setIcon(PixelArtRenderer.getMenuPixelIcon("SEARCH", 16));
+        btnFindBook.setIcon(PixelArtRenderer.getMenuPixelIcon("SEARCH", 15));
         JComboBox<Book> cmbFoundBooks = new JComboBox<>();
         cmbFoundBooks.setFont(Theme.FONT_BODY);
-        cmbFoundBooks.setPreferredSize(new Dimension(410, 34));
+        cmbFoundBooks.setPreferredSize(new Dimension(340, 32));
 
         Runnable populateBookCombo = () -> {
             try {
@@ -1747,38 +1510,23 @@ public class MainFrame extends JFrame {
         txtFindBook.addActionListener(e -> populateBookCombo.run());
         populateBookCombo.run();
 
+        bookSearchRow.add(new JLabel("Kitap:"));
         bookSearchRow.add(txtFindBook);
         bookSearchRow.add(btnFindBook);
-        bookSearchRow.add(new JLabel("Seçilen Kitap:"));
         bookSearchRow.add(cmbFoundBooks);
 
-        JLabel lblStep2Explain = new JLabel(
-                "2. ADIM (MANUEL ALINTI YAZMA KUTUSU): Yukarıda seçtiğiniz kitaba ait alıntı cümlenizi aşağıdaki textbox alanına kendiniz yazıp '+ Alıntı Ekle' butonuna basın:"
-        );
-        lblStep2Explain.setFont(Theme.FONT_SMALL_BOLD);
-        lblStep2Explain.setForeground(Theme.PRIMARY_GREEN);
-        lblStep2Explain.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        JPanel quoteInputRow = new JPanel(new BorderLayout(10, 0));
+        JPanel quoteInputRow = new JPanel(new BorderLayout(8, 0));
         quoteInputRow.setOpaque(false);
         quoteInputRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JTextField txtQuoteManual = Theme.createPlaceholderTextField(
-                40,
-                "Kitaptan alıntı cümlenizi bu textbox alanına manuel olarak yazınız..."
-        );
+        JTextField txtQuoteManual = Theme.createPlaceholderTextField(30, "Alıntı cümlesini yazınız...");
 
         JButton btnAddQuote = Theme.createPrimaryButton("+ Alıntı Ekle");
-        btnAddQuote.setIcon(PixelArtRenderer.getMenuPixelIcon("QUOTE", 16));
         btnAddQuote.addActionListener(e -> {
             Book selectedBook = (Book) cmbFoundBooks.getSelectedItem();
             String qText = txtQuoteManual.getText().trim();
-            if (selectedBook == null) {
-                JOptionPane.showMessageDialog(this, "Lütfen önce kitap aratıp listeden bir kitap seçiniz!", "Uyarı", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            if (qText.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Lütfen alıntı cümlesini textbox alanına yazınız!", "Uyarı", JOptionPane.WARNING_MESSAGE);
+            if (selectedBook == null || qText.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Lütfen kitap seçip alıntı cümlesini yazınız!");
                 return;
             }
             try {
@@ -1786,7 +1534,7 @@ public class MainFrame extends JFrame {
                 txtQuoteManual.setText("");
                 showQuotesPage();
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Alıntı eklenemedi: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Hata: " + ex.getMessage());
             }
         });
 
@@ -1794,39 +1542,32 @@ public class MainFrame extends JFrame {
         quoteInputRow.add(btnAddQuote, BorderLayout.EAST);
 
         addQuoteCard.add(lblTitle);
-        addQuoteCard.add(Box.createVerticalStrut(10));
-        addQuoteCard.add(lblStep1Explain);
-        addQuoteCard.add(Box.createVerticalStrut(4));
-        addQuoteCard.add(bookSearchRow);
         addQuoteCard.add(Box.createVerticalStrut(8));
-        addQuoteCard.add(lblStep2Explain);
-        addQuoteCard.add(Box.createVerticalStrut(4));
+        addQuoteCard.add(bookSearchRow);
+        addQuoteCard.add(Box.createVerticalStrut(6));
         addQuoteCard.add(quoteInputRow);
 
-        // Alt: Kullanıcının Yaptığı Alıntılar Listesi
-        // Tasarım Defteri Sayfa 4 Formatı: "Alıntı cümlesi" - [Kitap adı] (Kitap adı kalın yazılır.)
-        JPanel listPanel = new JPanel();
+        ScrollablePanel listPanel = new ScrollablePanel();
         listPanel.setOpaque(false);
         listPanel.setLayout(new BoxLayout(listPanel, BoxLayout.Y_AXIS));
 
         try {
             List<QuoteEntry> myQuotes = db.getUserQuotes(currentUser.userId, currentUser.userId);
             if (myQuotes.isEmpty()) {
-                JLabel lblEmpty = new JLabel("Henüz eklediğiniz bir alıntı bulunmuyor. Üstteki alandan kitap seçip manuel alıntı ekleyebilirsiniz.");
+                JLabel lblEmpty = new JLabel("Henüz alıntı eklemediniz.");
                 lblEmpty.setFont(Theme.FONT_SUBTITLE);
                 lblEmpty.setForeground(Theme.TEXT_MUTED);
                 listPanel.add(lblEmpty);
             } else {
                 for (QuoteEntry qe : myQuotes) {
-                    JPanel qCard = new JPanel(new BorderLayout(16, 0));
+                    JPanel qCard = new JPanel(new BorderLayout(12, 0));
                     qCard.setBackground(Color.WHITE);
                     qCard.setBorder(Theme.cardBorder());
-                    qCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
+                    qCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
 
-                    JLabel lblFormattedQuote = new JLabel("<html><div style='width:760px; font-size:13px; color:#142D22;'>" +
-                            "\"" + qe.quoteText + "\" - <b>" + qe.bookTitle + "</b> " +
-                            "<span style='color:#40916C; font-size:11px;'>(" + qe.likeCount + " beğeni)</span>" +
-                            "</div></html>");
+                    JLabel lblFormattedQuote = new JLabel("<html>\"" + qe.quoteText + "\" - <b>" + qe.bookTitle + "</b> " +
+                            "<span style='color:#40916C; font-size:11px;'>(" + qe.likeCount + " beğeni)</span></html>");
+                    lblFormattedQuote.setFont(Theme.FONT_BODY);
                     lblFormattedQuote.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                     lblFormattedQuote.addMouseListener(new MouseAdapter() {
                         @Override
@@ -1841,15 +1582,13 @@ public class MainFrame extends JFrame {
                     JButton btnEdit = Theme.createOutlineButton("Düzenle");
                     btnEdit.setFont(Theme.FONT_SMALL_BOLD);
                     btnEdit.addActionListener(e -> {
-                        String updated = JOptionPane.showInputDialog(this,
-                                "Alıntı cümlesini güncelleyin (" + qe.bookTitle + "):",
-                                qe.quoteText);
+                        String updated = JOptionPane.showInputDialog(this, "Alıntıyı düzenle:", qe.quoteText);
                         if (updated != null && !updated.trim().isEmpty()) {
                             try {
                                 db.updateQuote(qe.quoteId, updated.trim());
                                 showQuotesPage();
                             } catch (Exception ex) {
-                                JOptionPane.showMessageDialog(this, "Güncellenemedi: " + ex.getMessage());
+                                JOptionPane.showMessageDialog(this, ex.getMessage());
                             }
                         }
                     });
@@ -1860,7 +1599,7 @@ public class MainFrame extends JFrame {
                             db.deleteQuote(qe.quoteId);
                             showQuotesPage();
                         } catch (Exception ex) {
-                            JOptionPane.showMessageDialog(this, "Silinemedi: " + ex.getMessage());
+                            JOptionPane.showMessageDialog(this, ex.getMessage());
                         }
                     });
 
@@ -1871,19 +1610,15 @@ public class MainFrame extends JFrame {
                     qCard.add(btns, BorderLayout.EAST);
 
                     listPanel.add(qCard);
-                    listPanel.add(Box.createVerticalStrut(10));
+                    listPanel.add(Box.createVerticalStrut(8));
                 }
             }
         } catch (Exception ex) {
-            listPanel.add(new JLabel("Alıntılarım yüklenemedi: " + ex.getMessage()));
+            listPanel.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
-        JScrollPane scroll = new JScrollPane(listPanel);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-
         wrapper.add(addQuoteCard, BorderLayout.NORTH);
-        wrapper.add(scroll, BorderLayout.CENTER);
+        wrapper.add(wrapVerticalScroll(listPanel), BorderLayout.CENTER);
         quotesPage.add(wrapper, BorderLayout.CENTER);
 
         pageLayout.show(pageContainer, "QUOTES");
@@ -1892,7 +1627,7 @@ public class MainFrame extends JFrame {
     }
 
     // =========================================================================
-    // SAYFA 9: SEARCH BOX SONUÇLARI & BAŞKA KULLANICININ KİTAPLIĞIM SAYFASI
+    // SAYFA 9: ARAMA SONUÇLARI & BAŞKA KULLANICININ KİTAPLIĞIM SAYFASI
     // =========================================================================
 
     private void performGlobalSearch() {
@@ -1902,88 +1637,76 @@ public class MainFrame extends JFrame {
         searchResultsPage.removeAll();
         searchResultsPage.setBackground(Theme.BG_MINT_WHITE);
 
-        JPanel content = new JPanel();
+        ScrollablePanel content = new ScrollablePanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setBackground(Theme.BG_MINT_WHITE);
-        content.setBorder(BorderFactory.createEmptyBorder(20, 26, 26, 26));
+        content.setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
 
-        JLabel lblSearchHeader = new JLabel("Arama Sonuçları: \"" + q + "\"",
-                PixelArtRenderer.getMenuPixelIcon("SEARCH", 22), JLabel.LEFT);
+        JLabel lblSearchHeader = new JLabel("Arama: \"" + q + "\"",
+                PixelArtRenderer.getMenuPixelIcon("SEARCH", 20), JLabel.LEFT);
         lblSearchHeader.setFont(Theme.FONT_TITLE);
         lblSearchHeader.setForeground(Theme.DARK_FOREST);
         lblSearchHeader.setAlignmentX(Component.LEFT_ALIGNMENT);
         content.add(lblSearchHeader);
-        content.add(Box.createVerticalStrut(16));
+        content.add(Box.createVerticalStrut(12));
 
         String cleanUserQuery = q.startsWith("@") ? q.substring(1) : q;
 
-        // 1. EŞLEŞEN KULLANICILAR (Username Araması)
         try {
             List<User> matchedUsers = db.searchUsersByUsername(cleanUserQuery);
             if (!matchedUsers.isEmpty()) {
-                JLabel lblUsersTitle = new JLabel("Eşleşen Kullanıcılar (" + matchedUsers.size() + " kullanıcı bulundu - Public olanların 'Kitaplığım' sayfasını görmek için tıklayın):",
+                JLabel lblUsersTitle = new JLabel("Kullanıcılar (" + matchedUsers.size() + ")",
                         PixelArtRenderer.getMenuPixelIcon("USER", 18), JLabel.LEFT);
                 lblUsersTitle.setFont(Theme.FONT_SUBTITLE);
                 lblUsersTitle.setForeground(Theme.PRIMARY_GREEN);
                 lblUsersTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
                 content.add(lblUsersTitle);
-                content.add(Box.createVerticalStrut(8));
+                content.add(Box.createVerticalStrut(6));
 
-                JPanel usersRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 8));
+                JPanel usersRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
                 usersRow.setOpaque(false);
                 usersRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
                 for (User u : matchedUsers) {
-                    JPanel uCard = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
+                    JPanel uCard = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
                     uCard.setBackground(Color.WHITE);
                     uCard.setBorder(Theme.cardBorder());
                     uCard.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-                    uCard.add(new JLabel(PixelArtRenderer.getPixelAvatarIcon(u.avatarType, 44)));
-                    String privBadge = u.isPublic
-                            ? "<span style='color:#2D6A4F;'>[Public - Herkese Açık]</span>"
-                            : "<span style='color:#C0392B;'>[Private - Gizli]</span>";
-                    JLabel lblU = new JLabel("<html><b>@" + u.username + "</b> " + privBadge + "<br>" +
-                            "<span style='color:#587868; font-size:11px;'>" + u.getRoleBadgeText() + "</span></html>");
+                    uCard.add(new JLabel(PixelArtRenderer.getPixelAvatarIcon(u.avatarType, 38)));
+                    String privBadge = u.isPublic ? "[Public]" : "[Private]";
+                    JLabel lblU = new JLabel("<html><b>@" + u.username + "</b> " + privBadge + "</html>");
                     uCard.add(lblU);
 
-                    JButton btnViewShelf = Theme.createOutlineButton("Kitaplığım Sayfasını Gör ->");
+                    JButton btnViewShelf = Theme.createOutlineButton("Kitaplığım ->");
                     btnViewShelf.setFont(Theme.FONT_SMALL_BOLD);
                     btnViewShelf.addActionListener(e -> showOtherUserKitaplikPage(u));
                     uCard.add(btnViewShelf);
 
-                    uCard.addMouseListener(new MouseAdapter() {
-                        @Override
-                        public void mouseClicked(MouseEvent e) {
-                            showOtherUserKitaplikPage(u);
-                        }
-                    });
-
                     usersRow.add(uCard);
                 }
                 content.add(usersRow);
-                content.add(Box.createVerticalStrut(20));
+                content.add(Box.createVerticalStrut(14));
             }
         } catch (Exception ignored) {
         }
 
-        // 2. EŞLEŞEN KİTAPLAR (Kitap Adı, Tür veya Yazar Adı Araması)
         try {
             List<Book> matchedBooks = db.searchBooks(q, currentUser.userId, 40);
-            JLabel lblBooksTitle = new JLabel("Eşleşen Kitaplar (Kitap Adı, Tür veya Yazar: " + matchedBooks.size() + " sonuç)",
+            JLabel lblBooksTitle = new JLabel("Kitaplar (" + matchedBooks.size() + ")",
                     PixelArtRenderer.getMenuPixelIcon("BOOK", 18), JLabel.LEFT);
             lblBooksTitle.setFont(Theme.FONT_SUBTITLE);
             lblBooksTitle.setForeground(Theme.DARK_FOREST);
             lblBooksTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
             content.add(lblBooksTitle);
-            content.add(Box.createVerticalStrut(10));
+            content.add(Box.createVerticalStrut(8));
 
-            JPanel grid = new JPanel(new GridLayout(0, 4, 16, 16));
+            JPanel grid = new JPanel(new GridLayout(0, 5, 10, 12));
             grid.setOpaque(false);
             grid.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             if (matchedBooks.isEmpty()) {
-                grid.add(createEmptySlotCard("Bu aramayla eşleşen kitap bulunamadı."));
+                grid.add(createEmptySlotCard("Sonuç bulunamadı"));
             } else {
                 for (Book b : matchedBooks) {
                     grid.add(createBookCard(b, null));
@@ -1991,13 +1714,10 @@ public class MainFrame extends JFrame {
             }
             content.add(grid);
         } catch (Exception ex) {
-            content.add(new JLabel("Arama hatası: " + ex.getMessage()));
+            content.add(new JLabel("Hata: " + ex.getMessage()));
         }
 
-        JScrollPane scroll = new JScrollPane(content);
-        scroll.setBorder(null);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        searchResultsPage.add(scroll, BorderLayout.CENTER);
+        searchResultsPage.add(wrapVerticalScroll(content), BorderLayout.CENTER);
 
         pageLayout.show(pageContainer, "SEARCH");
         searchResultsPage.revalidate();
@@ -2008,25 +1728,24 @@ public class MainFrame extends JFrame {
         otherUserProfilePage.removeAll();
         otherUserProfilePage.setBackground(Theme.BG_MINT_WHITE);
 
-        JPanel wrapper = new JPanel(new BorderLayout(0, 16));
+        JPanel wrapper = new JPanel(new BorderLayout(0, 12));
         wrapper.setBackground(Theme.BG_MINT_WHITE);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(20, 26, 26, 26));
+        wrapper.setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
 
-        JPanel headerCard = new JPanel(new BorderLayout(16, 0));
+        JPanel headerCard = new JPanel(new BorderLayout(12, 0));
         headerCard.setBackground(Color.WHITE);
         headerCard.setBorder(Theme.cardBorder());
 
-        JPanel userBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 4));
+        JPanel userBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
         userBox.setOpaque(false);
-        userBox.add(new JLabel(PixelArtRenderer.getPixelAvatarIcon(targetUser.avatarType, 56)));
+        userBox.add(new JLabel(PixelArtRenderer.getPixelAvatarIcon(targetUser.avatarType, 44)));
 
-        String visText = targetUser.isPublic ? "Public (Herkese Açık Kütüphane)" : "Private (Gizli Kütüphane)";
-        JLabel lblInfo = new JLabel("<html><div style='font-size:18px; color:#1B4332;'><b>@" + targetUser.username + " - Kitaplığım Sayfası</b></div>" +
-                "<div style='color:#2D6A4F; font-size:12px;'>" + targetUser.getRoleBadgeText() + "  |  " + visText + "</div>" +
-                "<div style='color:#587868; font-size:11px;'>" + (targetUser.bio != null ? targetUser.bio : "") + "</div></html>");
+        JLabel lblInfo = new JLabel("<html><b>@" + targetUser.username + " - Kitaplığım</b> (" +
+                (targetUser.isPublic ? "Public" : "Private") + ")</html>");
+        lblInfo.setFont(Theme.FONT_SUBTITLE);
         userBox.add(lblInfo);
 
-        JButton btnBack = Theme.createOutlineButton("<- Aramaya Dön");
+        JButton btnBack = Theme.createOutlineButton("<- Geri");
         btnBack.addActionListener(e -> pageLayout.show(pageContainer, "SEARCH"));
 
         headerCard.add(userBox, BorderLayout.WEST);
@@ -2037,18 +1756,20 @@ public class MainFrame extends JFrame {
             JPanel privateNotice = new JPanel(new GridBagLayout());
             privateNotice.setBackground(Color.WHITE);
             privateNotice.setBorder(Theme.cardBorder());
-            JLabel lblPriv = new JLabel("[GİZLİ PROFİL] @" + targetUser.username + " kullanıcısının sayfası gizlidir (Private). 'Kitaplığım' yalnızca Public profillerde görüntülenebilir.");
+            JLabel lblPriv = new JLabel("@" + targetUser.username + " kullanıcısının profili gizlidir (Private).");
             lblPriv.setFont(Theme.FONT_SUBTITLE);
             lblPriv.setForeground(Theme.DANGER_RED);
             privateNotice.add(lblPriv);
             wrapper.add(privateNotice, BorderLayout.CENTER);
         } else {
-            JPanel grid = new JPanel(new GridLayout(0, 4, 16, 16));
+            ScrollablePanel gridWrap = new ScrollablePanel(new BorderLayout());
+            gridWrap.setOpaque(false);
+            JPanel grid = new JPanel(new GridLayout(0, 5, 10, 12));
             grid.setOpaque(false);
             try {
                 List<Book> books = db.getUserKitaplikBooks(targetUser.userId);
                 if (books.isEmpty()) {
-                    grid.add(createEmptySlotCard("@" + targetUser.username + " kullanıcısının Kitaplığım sayfasında henüz kitap bulunmuyor."));
+                    grid.add(createEmptySlotCard("Henüz kitap yok"));
                 } else {
                     for (Book b : books) {
                         grid.add(createBookCard(b, null));
@@ -2057,13 +1778,8 @@ public class MainFrame extends JFrame {
             } catch (Exception ex) {
                 grid.add(new JLabel("Hata: " + ex.getMessage()));
             }
-            JPanel gridNorth = new JPanel(new BorderLayout());
-            gridNorth.setOpaque(false);
-            gridNorth.add(grid, BorderLayout.NORTH);
-            JScrollPane scroll = new JScrollPane(gridNorth);
-            scroll.setBorder(null);
-            scroll.getVerticalScrollBar().setUnitIncrement(16);
-            wrapper.add(scroll, BorderLayout.CENTER);
+            gridWrap.add(grid, BorderLayout.NORTH);
+            wrapper.add(wrapVerticalScroll(gridWrap), BorderLayout.CENTER);
         }
 
         otherUserProfilePage.add(wrapper, BorderLayout.CENTER);
@@ -2073,89 +1789,89 @@ public class MainFrame extends JFrame {
     }
 
     // =========================================================================
-    // SAYFA 10: KİTAP YÖNETİMİ (CRUD) — Onaylı Yazar & Baş Küratör İçin
+    // SAYFA 10: KİTAP YÖNETİMİ (CRUD)
     // =========================================================================
 
     public void showBookCrudPage() {
         bookCrudPage.removeAll();
         bookCrudPage.setBackground(Theme.BG_MINT_WHITE);
 
-        JPanel wrapper = new JPanel(new BorderLayout(16, 16));
+        JPanel wrapper = new JPanel(new BorderLayout(14, 14));
         wrapper.setBackground(Theme.BG_MINT_WHITE);
-        wrapper.setBorder(BorderFactory.createEmptyBorder(20, 26, 26, 26));
+        wrapper.setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
 
         JPanel formCard = new JPanel();
         formCard.setLayout(new BoxLayout(formCard, BoxLayout.Y_AXIS));
         formCard.setBackground(Color.WHITE);
         formCard.setBorder(Theme.cardBorder());
-        formCard.setPreferredSize(new Dimension(380, 0));
+        formCard.setPreferredSize(new Dimension(330, 0));
 
-        JLabel lblFormTitle = new JLabel("Kitap CRUD (sp_upsert_book)",
-                PixelArtRenderer.getMenuPixelIcon("WRENCH", 20), JLabel.LEFT);
+        JLabel lblFormTitle = new JLabel("Kitap Yönetimi (CRUD)",
+                PixelArtRenderer.getMenuPixelIcon("WRENCH", 18), JLabel.LEFT);
         lblFormTitle.setFont(Theme.FONT_SUBTITLE);
         lblFormTitle.setForeground(Theme.DARK_FOREST);
 
         JTextField txtBookId = Theme.createTextField(10);
         txtBookId.setEditable(false);
-        txtBookId.setText("(Yeni Kitap)");
-        JTextField txtIsbn = Theme.createPlaceholderTextField(15, "ISBN-13 numarası yazın...");
-        JTextField txtTitle = Theme.createPlaceholderTextField(20, "Kitap adını yazın...");
-        JTextField txtSubtitle = Theme.createPlaceholderTextField(20, "Varsa alt başlığı yazın...");
-        JTextField txtAuthors = Theme.createPlaceholderTextField(20, "Yazar adı yazın (Çokluysa ; ile ayırın)...");
-        JTextField txtCategory = Theme.createPlaceholderTextField(20, "Kitap türü yazın (Örn: Fiction)...");
+        txtBookId.setText("(Yeni)");
+        JTextField txtIsbn = Theme.createPlaceholderTextField(15, "ISBN-13...");
+        JTextField txtTitle = Theme.createPlaceholderTextField(20, "Kitap adı...");
+        JTextField txtSubtitle = Theme.createPlaceholderTextField(20, "Alt başlık...");
+        JTextField txtAuthors = Theme.createPlaceholderTextField(20, "Yazar adı...");
+        JTextField txtCategory = Theme.createPlaceholderTextField(20, "Tür...");
         txtCategory.setText("Fiction");
-        JTextField txtYear = Theme.createTextField(8);
+        JTextField txtYear = Theme.createTextField(6);
         txtYear.setText("2025");
-        JTextField txtPages = Theme.createTextField(8);
+        JTextField txtPages = Theme.createTextField(6);
         txtPages.setText("320");
-        JTextField txtThumb = Theme.createPlaceholderTextField(20, "Kapak resmi URL (boş bırakılabilir)...");
-        JTextArea txtDesc = new JTextArea(4, 20);
+        JTextField txtThumb = Theme.createPlaceholderTextField(20, "Kapak URL...");
+        JTextArea txtDesc = new JTextArea(3, 18);
         txtDesc.setLineWrap(true);
         txtDesc.setWrapStyleWord(true);
         txtDesc.setBorder(Theme.inputBorder());
 
         formCard.add(lblFormTitle);
-        formCard.add(Box.createVerticalStrut(10));
-        formCard.add(new JLabel("Seçili Kitap ID:"));
+        formCard.add(Box.createVerticalStrut(8));
+        formCard.add(new JLabel("ID:"));
         formCard.add(txtBookId);
-        formCard.add(Box.createVerticalStrut(6));
+        formCard.add(Box.createVerticalStrut(4));
         formCard.add(new JLabel("ISBN-13:"));
         formCard.add(txtIsbn);
-        formCard.add(Box.createVerticalStrut(6));
-        formCard.add(new JLabel("Kitap Adı (Title):"));
+        formCard.add(Box.createVerticalStrut(4));
+        formCard.add(new JLabel("Kitap Adı:"));
         formCard.add(txtTitle);
-        formCard.add(Box.createVerticalStrut(6));
-        formCard.add(new JLabel("Alt Başlık (Subtitle):"));
+        formCard.add(Box.createVerticalStrut(4));
+        formCard.add(new JLabel("Alt Başlık:"));
         formCard.add(txtSubtitle);
-        formCard.add(Box.createVerticalStrut(6));
-        formCard.add(new JLabel("Yazar(lar) (3NF authors tablosuna ayrıştırılır):"));
+        formCard.add(Box.createVerticalStrut(4));
+        formCard.add(new JLabel("Yazar(lar):"));
         formCard.add(txtAuthors);
-        formCard.add(Box.createVerticalStrut(6));
-        formCard.add(new JLabel("Kitap Türü (3NF categories tablosuna bağlanır):"));
+        formCard.add(Box.createVerticalStrut(4));
+        formCard.add(new JLabel("Tür:"));
         formCard.add(txtCategory);
-        formCard.add(Box.createVerticalStrut(6));
+        formCard.add(Box.createVerticalStrut(4));
 
-        JPanel yrPgRow = new JPanel(new GridLayout(1, 4, 6, 0));
+        JPanel yrPgRow = new JPanel(new GridLayout(1, 4, 4, 0));
         yrPgRow.setOpaque(false);
-        yrPgRow.add(new JLabel("Çıkış Yılı:"));
+        yrPgRow.add(new JLabel("Yıl:"));
         yrPgRow.add(txtYear);
         yrPgRow.add(new JLabel("Sayfa:"));
         yrPgRow.add(txtPages);
         formCard.add(yrPgRow);
-        formCard.add(Box.createVerticalStrut(6));
-        formCard.add(new JLabel("Kapak Fotoğrafı URL:"));
+        formCard.add(Box.createVerticalStrut(4));
+        formCard.add(new JLabel("Kapak URL:"));
         formCard.add(txtThumb);
-        formCard.add(Box.createVerticalStrut(6));
-        formCard.add(new JLabel("Kitap Özeti:"));
+        formCard.add(Box.createVerticalStrut(4));
+        formCard.add(new JLabel("Özet:"));
         formCard.add(new JScrollPane(txtDesc));
-        formCard.add(Box.createVerticalStrut(10));
+        formCard.add(Box.createVerticalStrut(8));
 
         JPanel formBtns = new JPanel(new GridLayout(2, 2, 6, 6));
         formBtns.setOpaque(false);
-        JButton btnCreate = Theme.createPrimaryButton("+ Yeni Kitap Ekle");
-        JButton btnUpdate = Theme.createOutlineButton("Seçiliyi Güncelle");
-        JButton btnClear = Theme.createOutlineButton("Formu Temizle");
-        JButton btnDelete = Theme.createDangerButton("Seçiliyi Sil");
+        JButton btnCreate = Theme.createPrimaryButton("+ Ekle");
+        JButton btnUpdate = Theme.createOutlineButton("Güncelle");
+        JButton btnClear = Theme.createOutlineButton("Temizle");
+        JButton btnDelete = Theme.createDangerButton("Sil");
 
         formBtns.add(btnCreate);
         formBtns.add(btnUpdate);
@@ -2163,39 +1879,26 @@ public class MainFrame extends JFrame {
         formBtns.add(btnDelete);
         formCard.add(formBtns);
 
-        // Sağ Tablo: Kitap Listeleme & Arama
-        JPanel tableCard = new JPanel(new BorderLayout(0, 10));
+        JPanel tableCard = new JPanel(new BorderLayout(0, 8));
         tableCard.setBackground(Color.WHITE);
         tableCard.setBorder(Theme.cardBorder());
 
-        JPanel searchRow = new JPanel(new BorderLayout(8, 4));
-        searchRow.setOpaque(false);
-        JLabel lblCrudSearchExplain = new JLabel("KİTAP LİSTESİ ARAMA KUTUSU: Güncellemek veya silmek istediğiniz kitabı kitap adı, yazar adı veya türüne göre aşağıdan aratıp tablodan seçebilirsiniz:");
-        lblCrudSearchExplain.setFont(Theme.FONT_SMALL_BOLD);
-        lblCrudSearchExplain.setForeground(Theme.PRIMARY_GREEN);
+        JTextField txtFilter = Theme.createPlaceholderTextField(20, "Kitap, yazar veya tür ara...");
+        JButton btnSearchTable = Theme.createPrimaryButton("Ara");
+        btnSearchTable.setIcon(PixelArtRenderer.getMenuPixelIcon("SEARCH", 15));
 
-        JTextField txtFilter = Theme.createPlaceholderTextField(
-                25,
-                "Tabloda kitap adı, yazar adı veya kitap türü aramak için buraya yazın..."
-        );
-        JButton btnSearchTable = Theme.createPrimaryButton("Kitap Listesinde Ara");
-        btnSearchTable.setIcon(PixelArtRenderer.getMenuPixelIcon("SEARCH", 16));
-
-        JPanel searchBarInner = new JPanel(new BorderLayout(8, 0));
+        JPanel searchBarInner = new JPanel(new BorderLayout(6, 0));
         searchBarInner.setOpaque(false);
         searchBarInner.add(txtFilter, BorderLayout.CENTER);
         searchBarInner.add(btnSearchTable, BorderLayout.EAST);
 
-        searchRow.add(lblCrudSearchExplain, BorderLayout.NORTH);
-        searchRow.add(searchBarInner, BorderLayout.CENTER);
-
-        String[] cols = {"ID", "ISBN-13", "Kitap Adı", "Yazar(lar) [3NF]", "Tür [3NF]", "Yıl", "Sayfa", "Genel Puan"};
+        String[] cols = {"ID", "ISBN-13", "Kitap Adı", "Yazar", "Tür", "Yıl", "Sayfa", "Puan"};
         DefaultTableModel model = new DefaultTableModel(cols, 0) {
             @Override
             public boolean isCellEditable(int row, int column) { return false; }
         };
         JTable table = new JTable(model);
-        table.setRowHeight(26);
+        table.setRowHeight(25);
         table.setFont(Theme.FONT_BODY);
         table.getTableHeader().setFont(Theme.FONT_BOLD);
 
@@ -2212,7 +1915,7 @@ public class MainFrame extends JFrame {
                     });
                 }
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Kitaplar listelenemedi: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, ex.getMessage());
             }
         };
 
@@ -2237,7 +1940,7 @@ public class MainFrame extends JFrame {
         txtFilter.addActionListener(e -> loadTable.run());
 
         btnClear.addActionListener(e -> {
-            txtBookId.setText("(Yeni Kitap)");
+            txtBookId.setText("(Yeni)");
             txtIsbn.setText("");
             txtTitle.setText("");
             txtSubtitle.setText("");
@@ -2263,9 +1966,9 @@ public class MainFrame extends JFrame {
                         txtDesc.getText(), currentUser.userId);
                 txtFilter.setText(txtTitle.getText().trim());
                 loadTable.run();
-                JOptionPane.showMessageDialog(this, "Yeni kitap 3NF tablolarına (books, authors, categories, book_authors) başarıyla eklendi!");
+                JOptionPane.showMessageDialog(this, "Kitap eklendi!");
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Kitap eklenemedi: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, ex.getMessage());
             }
         });
 
@@ -2278,29 +1981,27 @@ public class MainFrame extends JFrame {
                         txtAuthors.getText(), txtCategory.getText(), yr, pg, txtThumb.getText(),
                         txtDesc.getText(), currentUser.userId);
                 loadTable.run();
-                JOptionPane.showMessageDialog(this, "Kitap bilgileri başarıyla güncellendi!");
+                JOptionPane.showMessageDialog(this, "Kitap güncellendi!");
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Lütfen önce tablodan güncellenecek kitabı seçin!\n" + ex.getMessage());
+                JOptionPane.showMessageDialog(this, "Lütfen tablodan bir kitap seçin!");
             }
         });
 
         btnDelete.addActionListener(e -> {
             try {
                 int bid = Integer.parseInt(txtBookId.getText().trim());
-                int ans = JOptionPane.showConfirmDialog(this,
-                        "Seçili kitap (ID: " + bid + ") veritabanından silinsin mi?",
-                        "Kitap Sil (CRUD - Delete)", JOptionPane.YES_NO_OPTION);
+                int ans = JOptionPane.showConfirmDialog(this, "Kitap silinsin mi?", "Sil", JOptionPane.YES_NO_OPTION);
                 if (ans == JOptionPane.YES_OPTION) {
                     db.deleteBook(bid);
                     btnClear.doClick();
                     loadTable.run();
                 }
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Lütfen önce tablodan silinecek kitabı seçin!");
+                JOptionPane.showMessageDialog(this, "Lütfen tablodan bir kitap seçin!");
             }
         });
 
-        tableCard.add(searchRow, BorderLayout.NORTH);
+        tableCard.add(searchBarInner, BorderLayout.NORTH);
         tableCard.add(new JScrollPane(table), BorderLayout.CENTER);
 
         loadTable.run();
@@ -2315,7 +2016,7 @@ public class MainFrame extends JFrame {
     }
 
     // =========================================================================
-    // SAYFA 11: BAŞ KÜRATÖR (ADMİN) & VERİTABANI PANELİ
+    // SAYFA 11: YÖNETİCİ PANELİ
     // =========================================================================
 
     public void showAdminPanelPage() {
@@ -2324,20 +2025,19 @@ public class MainFrame extends JFrame {
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(Theme.FONT_BOLD);
-        tabs.setBorder(BorderFactory.createEmptyBorder(16, 20, 20, 20));
+        tabs.setBorder(BorderFactory.createEmptyBorder(14, 18, 18, 18));
 
-        // SEKME 1: KULLANICILAR CRUD
-        JPanel userCrudPanel = new JPanel(new BorderLayout(14, 14));
+        JPanel userCrudPanel = new JPanel(new BorderLayout(12, 12));
         userCrudPanel.setBackground(Color.WHITE);
         userCrudPanel.setBorder(Theme.cardBorder());
 
-        String[] uCols = {"ID", "Username", "E-Posta", "Kullanıcı Tipi (Rol)", "Pixel Avatar", "Profil Gizliliği"};
+        String[] uCols = {"ID", "Username", "E-Posta", "Rol", "Avatar", "Gizlilik"};
         DefaultTableModel uModel = new DefaultTableModel(uCols, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
         JTable uTable = new JTable(uModel);
-        uTable.setRowHeight(28);
+        uTable.setRowHeight(26);
         uTable.setFont(Theme.FONT_BODY);
 
         List<User> userList = new ArrayList<>();
@@ -2348,8 +2048,8 @@ public class MainFrame extends JFrame {
                 userList.addAll(db.getAllUsers());
                 for (User u : userList) {
                     uModel.addRow(new Object[]{
-                            u.userId, u.username, u.email, u.roleCode + " (" + u.roleName + ")",
-                            u.avatarType, u.isPublic ? "Public (Açık)" : "Private (Gizli)"
+                            u.userId, u.username, u.email, u.roleCode,
+                            u.avatarType, u.isPublic ? "Public" : "Private"
                     });
                 }
             } catch (Exception ex) {
@@ -2357,18 +2057,18 @@ public class MainFrame extends JFrame {
             }
         };
 
-        JPanel uControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
+        JPanel uControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         uControls.setOpaque(false);
 
-        JTextField txtUName = Theme.createPlaceholderTextField(10, "Username...");
-        JTextField txtUEmail = Theme.createPlaceholderTextField(13, "E-Posta...");
+        JTextField txtUName = Theme.createPlaceholderTextField(9, "Username...");
+        JTextField txtUEmail = Theme.createPlaceholderTextField(12, "E-Posta...");
         JComboBox<String> cmbURole = new JComboBox<>(new String[]{"OKUR", "ONAYLI_YAZAR", "BAS_KURATOR"});
         JComboBox<String> cmbUAvatar = new JComboBox<>(PixelArtRenderer.AVATAR_TYPES);
-        JCheckBox chkUPublic = new JCheckBox("Public Profil", true);
+        JCheckBox chkUPublic = new JCheckBox("Public", true);
         chkUPublic.setOpaque(false);
 
-        JButton btnUUpdate = Theme.createPrimaryButton("Seçili Kullanıcıyı Güncelle");
-        JButton btnUDelete = Theme.createDangerButton("Seçili Kullanıcıyı Sil");
+        JButton btnUUpdate = Theme.createPrimaryButton("Güncelle");
+        JButton btnUDelete = Theme.createDangerButton("Sil");
 
         uTable.getSelectionModel().addListSelectionListener(e -> {
             int r = uTable.getSelectedRow();
@@ -2384,19 +2084,16 @@ public class MainFrame extends JFrame {
 
         btnUUpdate.addActionListener(e -> {
             int r = uTable.getSelectedRow();
-            if (r < 0 || r >= userList.size()) {
-                JOptionPane.showMessageDialog(this, "Lütfen tablodan bir kullanıcı seçiniz!");
-                return;
-            }
+            if (r < 0 || r >= userList.size()) return;
             User u = userList.get(r);
             try {
                 db.adminUpdateUser(u.userId, txtUName.getText(), txtUEmail.getText(),
                         (String) cmbURole.getSelectedItem(), (String) cmbUAvatar.getSelectedItem(),
                         chkUPublic.isSelected());
                 loadUsers.run();
-                JOptionPane.showMessageDialog(this, "Kullanıcı bilgileri ve rolü güncellendi!");
+                JOptionPane.showMessageDialog(this, "Kullanıcı güncellendi!");
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Güncellenemedi: " + ex.getMessage());
+                JOptionPane.showMessageDialog(this, ex.getMessage());
             }
         });
 
@@ -2404,27 +2101,20 @@ public class MainFrame extends JFrame {
             int r = uTable.getSelectedRow();
             if (r < 0 || r >= userList.size()) return;
             User u = userList.get(r);
-            if (u.userId == currentUser.userId) {
-                JOptionPane.showMessageDialog(this, "Aktif oturumdaki kendi hesabınızı silemezsiniz!");
-                return;
-            }
-            int ans = JOptionPane.showConfirmDialog(this,
-                    "@" + u.username + " kullanıcısı silinsin mi?", "Kullanıcı Sil", JOptionPane.YES_NO_OPTION);
-            if (ans == JOptionPane.YES_OPTION) {
-                try {
-                    db.deleteUser(u.userId);
-                    loadUsers.run();
-                } catch (Exception ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage());
-                }
+            if (u.userId == currentUser.userId) return;
+            try {
+                db.deleteUser(u.userId);
+                loadUsers.run();
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(this, ex.getMessage());
             }
         });
 
-        uControls.add(new JLabel("Username:"));
+        uControls.add(new JLabel("Ad:"));
         uControls.add(txtUName);
         uControls.add(new JLabel("E-Posta:"));
         uControls.add(txtUEmail);
-        uControls.add(new JLabel("Tip (Rol):"));
+        uControls.add(new JLabel("Rol:"));
         uControls.add(cmbURole);
         uControls.add(new JLabel("Avatar:"));
         uControls.add(cmbUAvatar);
@@ -2436,12 +2126,11 @@ public class MainFrame extends JFrame {
         userCrudPanel.add(new JScrollPane(uTable), BorderLayout.CENTER);
         userCrudPanel.add(uControls, BorderLayout.SOUTH);
 
-        // SEKME 2: TRIGGER DENETİM KAYITLARI (AUDIT LOGS) VE 3NF NORMALİZASYON İSTATİSTİKLERİ
-        JPanel dbAuditPanel = new JPanel(new BorderLayout(16, 16));
+        JPanel dbAuditPanel = new JPanel(new BorderLayout(12, 12));
         dbAuditPanel.setBackground(Color.WHITE);
         dbAuditPanel.setBorder(Theme.cardBorder());
 
-        JPanel statsGrid = new JPanel(new GridLayout(3, 3, 10, 10));
+        JPanel statsGrid = new JPanel(new GridLayout(3, 3, 8, 8));
         statsGrid.setOpaque(false);
         try {
             Map<String, Integer> stats = db.getDatabaseStats();
@@ -2451,10 +2140,10 @@ public class MainFrame extends JFrame {
         } catch (Exception ignored) {
         }
 
-        String[] aCols = {"Log ID", "Tablo Adı", "İşlem (Trigger)", "İşlem Özeti", "Tarih / Saat"};
+        String[] aCols = {"ID", "Tablo", "İşlem", "Özet", "Tarih"};
         DefaultTableModel aModel = new DefaultTableModel(aCols, 0);
         JTable aTable = new JTable(aModel);
-        aTable.setRowHeight(26);
+        aTable.setRowHeight(25);
         try {
             for (AuditLogEntry log : db.getAuditLogs(100)) {
                 aModel.addRow(new Object[]{log.logId, log.tableName, log.operationType, log.recordSummary, log.createdAt});
@@ -2465,8 +2154,8 @@ public class MainFrame extends JFrame {
         dbAuditPanel.add(statsGrid, BorderLayout.NORTH);
         dbAuditPanel.add(new JScrollPane(aTable), BorderLayout.CENTER);
 
-        tabs.addTab("Kullanıcı Yönetimi (Kullanıcı CRUD & Kullanıcı Tipleri)", PixelArtRenderer.getMenuPixelIcon("USER", 16), userCrudPanel);
-        tabs.addTab("Trigger Denetim Kayıtları (audit_logs) & 3NF İstatistikleri", PixelArtRenderer.getMenuPixelIcon("SHIELD", 16), dbAuditPanel);
+        tabs.addTab("Kullanıcılar (CRUD)", PixelArtRenderer.getMenuPixelIcon("USER", 16), userCrudPanel);
+        tabs.addTab("Trigger Logları & İstatistikler", PixelArtRenderer.getMenuPixelIcon("SHIELD", 16), dbAuditPanel);
 
         adminPanelPage.add(tabs, BorderLayout.CENTER);
         pageLayout.show(pageContainer, "ADMIN");
@@ -2475,34 +2164,34 @@ public class MainFrame extends JFrame {
     }
 
     private void showProfileSettingsDialog() {
-        JDialog dlg = new JDialog(this, "Profilim & Pixel Art Avatar Ayarları (@" + currentUser.username + ")", true);
-        dlg.setSize(450, 380);
+        JDialog dlg = new JDialog(this, "Profilim (@" + currentUser.username + ")", true);
+        dlg.setSize(400, 350);
         dlg.setLocationRelativeTo(this);
 
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         p.setBackground(Color.WHITE);
-        p.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        p.setBorder(BorderFactory.createEmptyBorder(18, 22, 18, 22));
 
-        JLabel lblAvatarBig = new JLabel(PixelArtRenderer.getPixelAvatarIcon(currentUser.avatarType, 64));
+        JLabel lblAvatarBig = new JLabel(PixelArtRenderer.getPixelAvatarIcon(currentUser.avatarType, 60));
         lblAvatarBig.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JComboBox<String> cmbAvatar = new JComboBox<>(PixelArtRenderer.AVATAR_TYPES);
         cmbAvatar.setSelectedItem(currentUser.avatarType);
         cmbAvatar.addActionListener(e ->
-                lblAvatarBig.setIcon(PixelArtRenderer.getPixelAvatarIcon((String) cmbAvatar.getSelectedItem(), 64))
+                lblAvatarBig.setIcon(PixelArtRenderer.getPixelAvatarIcon((String) cmbAvatar.getSelectedItem(), 60))
         );
 
-        JTextField txtEmail = Theme.createPlaceholderTextField(20, "E-posta adresinizi yazın...");
+        JTextField txtEmail = Theme.createPlaceholderTextField(18, "E-posta...");
         txtEmail.setText(currentUser.email);
 
-        JTextField txtBio = Theme.createPlaceholderTextField(20, "Kısa biyografinizi yazın...");
+        JTextField txtBio = Theme.createPlaceholderTextField(18, "Biyografi...");
         txtBio.setText(currentUser.bio != null ? currentUser.bio : "");
 
-        JCheckBox chkPublic = new JCheckBox("Kitaplığım sayfam herkese açık (Public) olsun", currentUser.isPublic);
+        JCheckBox chkPublic = new JCheckBox("Profilim Public (Herkese Açık) olsun", currentUser.isPublic);
         chkPublic.setOpaque(false);
 
-        JButton btnSave = Theme.createPrimaryButton("Profilimi Güncelle");
+        JButton btnSave = Theme.createPrimaryButton("Kaydet");
         btnSave.setAlignmentX(Component.CENTER_ALIGNMENT);
         btnSave.addActionListener(e -> {
             try {
@@ -2513,28 +2202,28 @@ public class MainFrame extends JFrame {
                 currentUser.isPublic = chkPublic.isSelected();
                 currentUser.bio = txtBio.getText().trim();
 
-                lblTopUserAvatar.setIcon(PixelArtRenderer.getPixelAvatarIcon(currentUser.avatarType, 38));
-                btnPrivacyToggle.setText(currentUser.isPublic ? "Profil: Public (Açık)" : "Profil: Private (Gizli)");
+                lblTopUserAvatar.setIcon(PixelArtRenderer.getPixelAvatarIcon(currentUser.avatarType, 34));
+                btnPrivacyToggle.setText(currentUser.isPublic ? "Public" : "Private");
                 dlg.dispose();
                 showLibraryHomePage();
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dlg, "Güncellenemedi: " + ex.getMessage());
+                JOptionPane.showMessageDialog(dlg, "Hata: " + ex.getMessage());
             }
         });
 
         p.add(lblAvatarBig);
-        p.add(Box.createVerticalStrut(12));
-        p.add(new JLabel("Pixel Art Avatar Seçimi:"));
-        p.add(cmbAvatar);
         p.add(Box.createVerticalStrut(10));
+        p.add(new JLabel("Pixel Avatar:"));
+        p.add(cmbAvatar);
+        p.add(Box.createVerticalStrut(8));
         p.add(new JLabel("E-Posta:"));
         p.add(txtEmail);
-        p.add(Box.createVerticalStrut(10));
-        p.add(new JLabel("Kısa Biyografi:"));
+        p.add(Box.createVerticalStrut(8));
+        p.add(new JLabel("Biyografi:"));
         p.add(txtBio);
-        p.add(Box.createVerticalStrut(10));
+        p.add(Box.createVerticalStrut(8));
         p.add(chkPublic);
-        p.add(Box.createVerticalStrut(14));
+        p.add(Box.createVerticalStrut(12));
         p.add(btnSave);
 
         dlg.setContentPane(p);
