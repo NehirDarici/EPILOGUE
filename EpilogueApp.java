@@ -1348,9 +1348,10 @@ public class EpilogueApp {
         public List<Book> searchBooksForAuthorManagement(String query, User currentUser, boolean onlyOwnBooks, int limit) throws SQLException {
             List<Book> list = new ArrayList<>();
             String q = "%" + (query != null ? query.trim().toLowerCase() : "") + "%";
+            boolean restrictToAuthor = !currentUser.canManageUsers || onlyOwnBooks;
             String sql = "SELECT v.* FROM v_book_details v " +
                          "WHERE (LOWER(v.title) LIKE ? OR LOWER(v.authors_text) LIKE ? OR LOWER(v.category_name) LIKE ?) " +
-                         (onlyOwnBooks ? "AND v.added_by_user_id = ? " : "") +
+                         (restrictToAuthor ? "AND (v.added_by_user_id = ? AND LOWER(v.authors_text) = LOWER(?)) " : "") +
                          "ORDER BY CASE WHEN v.added_by_user_id = ? THEN 0 ELSE 1 END, v.book_id DESC LIMIT ?";
             try (Connection conn = getConnection();
                  PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -1358,8 +1359,9 @@ public class EpilogueApp {
                 ps.setString(idx++, q);
                 ps.setString(idx++, q);
                 ps.setString(idx++, q);
-                if (onlyOwnBooks) {
+                if (restrictToAuthor) {
                     ps.setInt(idx++, currentUser.userId);
+                    ps.setString(idx++, currentUser.username);
                 }
                 ps.setInt(idx++, currentUser.userId);
                 ps.setInt(idx, limit);
@@ -4124,6 +4126,8 @@ public class EpilogueApp {
             JTextField txtAuthors = Theme.createPlaceholderTextField(20, "Yazar adı...");
             if (isAuthorOnly) {
                 txtAuthors.setText(currentUser.username);
+                txtAuthors.setEditable(false);
+                txtAuthors.setBackground(Theme.BG_MINT_WHITE);
             }
             JTextField txtCategory = Theme.createPlaceholderTextField(20, "Tür...");
             txtCategory.setText("Fiction");
@@ -4194,6 +4198,10 @@ public class EpilogueApp {
             JCheckBox chkOnlyMine = new JCheckBox("Sadece Kendi Kitaplarım", isAuthorOnly);
             chkOnlyMine.setOpaque(false);
             chkOnlyMine.setFont(Theme.FONT_SMALL_BOLD);
+            if (isAuthorOnly) {
+                chkOnlyMine.setSelected(true);
+                chkOnlyMine.setVisible(false); // Yazar yalnızca kendi kitaplarını görür ve günceller
+            }
 
             JButton btnSearchTable = Theme.createPrimaryButton("Ara");
             btnSearchTable.setIcon(PixelArtRenderer.getMenuPixelIcon("SEARCH", 15));
@@ -4246,20 +4254,21 @@ public class EpilogueApp {
                 int r = table.getSelectedRow();
                 if (r >= 0 && r < currentBooks.size()) {
                     Book b = currentBooks.get(r);
+                    boolean isMine = (b.addedByUserId != null && b.addedByUserId == currentUser.userId
+                            && b.authorsText != null && b.authorsText.equalsIgnoreCase(currentUser.username));
+                    boolean canEditThisBook = currentUser.canManageUsers || isMine;
+
                     txtBookId.setText(String.valueOf(b.bookId));
                     txtIsbn.setText(b.isbn13 != null ? b.isbn13 : "");
                     txtTitle.setText(b.title != null ? b.title : "");
                     txtSubtitle.setText(b.subtitle != null ? b.subtitle : "");
-                    txtAuthors.setText(b.authorsText != null ? b.authorsText : "");
+                    txtAuthors.setText(isAuthorOnly ? currentUser.username : (b.authorsText != null ? b.authorsText : ""));
                     txtCategory.setText(b.categoryName != null ? b.categoryName : "Fiction");
                     txtYear.setText(String.valueOf(b.publishedYear));
                     txtPages.setText(String.valueOf(b.numPages));
                     txtThumb.setText(b.thumbnailUrl != null ? b.thumbnailUrl : "");
                     txtDesc.setText(b.description != null ? b.description : "");
 
-                    // Yazar sadece kendi kitabını güncelleyebilir / silebilir
-                    boolean canEditThisBook = currentUser.canManageUsers
-                            || (b.addedByUserId != null && b.addedByUserId == currentUser.userId);
                     btnUpdate.setEnabled(canEditThisBook);
                     btnDelete.setEnabled(canEditThisBook);
                 }

@@ -34,8 +34,10 @@ ON CONFLICT (user_id) DO NOTHING;
 
 SELECT setval('users_user_id_seq', (SELECT COALESCE(MAX(user_id), 1) FROM users));
 
--- Yazar (yazar_eren - user_id = 2) kendi kitaplarını güncelleyebilmesi için örnek kitap sahipliği ataması
-UPDATE books SET added_by_user_id = 2 WHERE book_id IN (1, 5, 6, 12, 27, 6811, 6812);
+-- Yazar (yazar_eren - user_id = 2) kendi kitaplarını güncelleyebilmesi için yalnızca yazar_eren'e ait kitaplar
+CALL sp_upsert_book(NULL, '9786050000011', 'Zümrüt Kütüphanenin Sırrı', 'Bir Epilogue Romanı', 'yazar_eren', 'Fantasy fiction', 2024, 340, NULL, 'Asırlık bir kütüphanenin gizli raflarında unutulmuş el yazmalarının peşinde sürükleyici bir serüven.', 2);
+CALL sp_upsert_book(NULL, '9786050000028', 'Sonsözün İzinde', NULL, 'yazar_eren', 'Fiction', 2023, 280, NULL, 'Okunan her kitabın insan ruhunda bıraktığı izleri ve yeni başlangıçları anlatan modern bir roman.', 2);
+CALL sp_upsert_book(NULL, '9786050000035', 'Geceyarısı Okurları', NULL, 'yazar_eren', 'Detective and mystery stories', 2025, 312, NULL, 'Her gece aynı saatte kütüphanede buluşan gizemli bir okuma kulübünün çözdüğü edebi sırlar.', 2);
 
 -- ----------------------------------------------------------------------------
 -- 3. KİTAPLIĞIM, TBR VE FAVORİLERİM ÖRNEK KAYITLARI (user_books)
