@@ -1,7 +1,5 @@
 -- ============================================================================
 -- EPILOGUE - TAM KURULUM SQL DOSYASI (pgAdmin 4 Query Tool İçin Tek Dosya)
--- Bu dosyayı pgAdmin 4 içerisinde epilogue_db veritabanında Query Tool ile açıp
--- tek seferde (F5 / Execute) çalıştırabilirsiniz.
 -- ============================================================================
 
 -- ============================================================================
@@ -722,7 +720,13 @@ DECLARE
     v_author_part TEXT;
     v_author_id INT;
     v_order INT := 1;
+    v_owner_id INT;
+    v_can_manage_all BOOLEAN := FALSE;
 BEGIN
+    SELECT r.can_manage_users INTO v_can_manage_all
+    FROM users u JOIN roles r ON r.role_id = u.role_id
+    WHERE u.user_id = p_user_id;
+
     -- 1. Kategori 3NF tablosunda yoksa ekle, varsa ID'sini al
     INSERT INTO categories (category_name)
     VALUES (COALESCE(NULLIF(TRIM(p_category_name), ''), 'Fiction'))
@@ -752,6 +756,11 @@ BEGIN
         )
         RETURNING book_id INTO v_target_book_id;
     ELSE
+        SELECT added_by_user_id INTO v_owner_id FROM books WHERE book_id = p_book_id;
+        IF COALESCE(v_can_manage_all, FALSE) = FALSE AND COALESCE(v_owner_id, -1) <> p_user_id THEN
+            RAISE EXCEPTION 'Yetki Hatasi: Yazarlar yalnizca kendi kitaplarini guncelleyebilir!';
+        END IF;
+
         UPDATE books
         SET isbn13 = COALESCE(NULLIF(TRIM(p_isbn13), ''), isbn13),
             title = TRIM(p_title),
@@ -21381,6 +21390,11 @@ INSERT INTO users (user_id, username, email, password_hash, role_id, avatar_type
 ON CONFLICT (user_id) DO NOTHING;
 
 SELECT setval('users_user_id_seq', (SELECT COALESCE(MAX(user_id), 1) FROM users));
+
+-- Yazar (yazar_eren - user_id = 2) kendi kitaplarını güncelleyebilmesi için yalnızca yazar_eren'e ait kitaplar
+CALL sp_upsert_book(NULL, '9786050000011', 'Zümrüt Kütüphanenin Sırrı', 'Bir Epilogue Romanı', 'yazar_eren', 'Fantasy fiction', 2024, 340, NULL, 'Asırlık bir kütüphanenin gizli raflarında unutulmuş el yazmalarının peşinde sürükleyici bir serüven.', 2);
+CALL sp_upsert_book(NULL, '9786050000028', 'Sonsözün İzinde', NULL, 'yazar_eren', 'Fiction', 2023, 280, NULL, 'Okunan her kitabın insan ruhunda bıraktığı izleri ve yeni başlangıçları anlatan modern bir roman.', 2);
+CALL sp_upsert_book(NULL, '9786050000035', 'Geceyarısı Okurları', NULL, 'yazar_eren', 'Detective and mystery stories', 2025, 312, NULL, 'Her gece aynı saatte kütüphanede buluşan gizemli bir okuma kulübünün çözdüğü edebi sırlar.', 2);
 
 -- ----------------------------------------------------------------------------
 -- 3. KİTAPLIĞIM, TBR VE FAVORİLERİM ÖRNEK KAYITLARI (user_books)
