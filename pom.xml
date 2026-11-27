@@ -10,12 +10,13 @@
     <packaging>jar</packaging>
 
     <name>EPILOGUE - Sosyal Kütüphane ve Kitap İnceleme Platformu</name>
-    <description>Veritabanı Ders Projesi (Java Swing + PostgreSQL / pgAdmin 4)</description>
+    <description>Veritabanı Ders Projesi (Tek Dosya: EpilogueApp.java + PostgreSQL / pgAdmin 4)</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
+        <exec.mainClass>EpilogueApp</exec.mainClass>
     </properties>
 
     <dependencies>
@@ -27,6 +28,7 @@
     </dependencies>
 
     <build>
+        <sourceDirectory>${project.basedir}</sourceDirectory>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -34,6 +36,9 @@
                 <version>3.11.0</version>
                 <configuration>
                     <encoding>UTF-8</encoding>
+                    <includes>
+                        <include>EpilogueApp.java</include>
+                    </includes>
                 </configuration>
             </plugin>
         </plugins>

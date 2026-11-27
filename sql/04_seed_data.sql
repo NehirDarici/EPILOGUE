@@ -34,6 +34,9 @@ ON CONFLICT (user_id) DO NOTHING;
 
 SELECT setval('users_user_id_seq', (SELECT COALESCE(MAX(user_id), 1) FROM users));
 
+-- Yazar (yazar_eren - user_id = 2) kendi kitaplarını güncelleyebilmesi için örnek kitap sahipliği ataması
+UPDATE books SET added_by_user_id = 2 WHERE book_id IN (1, 5, 6, 12, 27, 6811, 6812);
+
 -- ----------------------------------------------------------------------------
 -- 3. KİTAPLIĞIM, TBR VE FAVORİLERİM ÖRNEK KAYITLARI (user_books)
 -- ----------------------------------------------------------------------------

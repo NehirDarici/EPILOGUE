@@ -428,7 +428,13 @@ DECLARE
     v_author_part TEXT;
     v_author_id INT;
     v_order INT := 1;
+    v_owner_id INT;
+    v_can_manage_all BOOLEAN := FALSE;
 BEGIN
+    SELECT r.can_manage_users INTO v_can_manage_all
+    FROM users u JOIN roles r ON r.role_id = u.role_id
+    WHERE u.user_id = p_user_id;
+
     -- 1. Kategori 3NF tablosunda yoksa ekle, varsa ID'sini al
     INSERT INTO categories (category_name)
     VALUES (COALESCE(NULLIF(TRIM(p_category_name), ''), 'Fiction'))
@@ -458,6 +464,11 @@ BEGIN
         )
         RETURNING book_id INTO v_target_book_id;
     ELSE
+        SELECT added_by_user_id INTO v_owner_id FROM books WHERE book_id = p_book_id;
+        IF COALESCE(v_can_manage_all, FALSE) = FALSE AND COALESCE(v_owner_id, -1) <> p_user_id THEN
+            RAISE EXCEPTION 'Yetki Hatasi: Yazarlar yalnizca kendi kitaplarini guncelleyebilir!';
+        END IF;
+
         UPDATE books
         SET isbn13 = COALESCE(NULLIF(TRIM(p_isbn13), ''), isbn13),
             title = TRIM(p_title),
